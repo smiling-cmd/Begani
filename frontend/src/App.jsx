@@ -5,6 +5,7 @@ import { AuthContext } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { PlayerProvider } from './components/AudioPlayer';
 import DesktopThemeToggle from './components/DesktopThemeToggle';
+import EmergencyHelp from './components/EmergencyHelp';
 
 // Pages
 import Login from './pages/Login';
@@ -46,7 +47,7 @@ const ProtectedRoute = ({ children, allowedRoles, allowUser }) => {
   if (!user) return <Navigate to="/login" replace />;
   if (allowedRoles && !allowedRoles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
   if (allowUser && !allowUser(user)) return <Navigate to={homeFor(user.role)} replace />;
-  return <><DesktopThemeToggle />{children}</>;
+  return <><DesktopThemeToggle /><EmergencyHelp />{children}</>;
 };
 
 function App() {

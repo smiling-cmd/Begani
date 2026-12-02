@@ -7,6 +7,8 @@ import ThemeContext from '../context/ThemeContextValue';
 import logoOnLight from '../assets/logo1.png';
 import logoLight from '../assets/logo-light.png';
 import { SkeletonList } from './Skeleton';
+import EmergencyHelp from './EmergencyHelp';
+import './EmergencyHelp.css';
 
 function formatDate(value) {
   const date = new Date(value);
@@ -83,6 +85,7 @@ export default function MobileHeader() {
         <img className="mobile-topbar-logo" src={currentLogo} alt="Begani" />
       </Link>
       <div className="mobile-topbar-actions">
+        <EmergencyHelp compact />
         <button
           className="mobile-icon-button"
           type="button"

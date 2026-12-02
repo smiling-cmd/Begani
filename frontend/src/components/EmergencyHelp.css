@@ -1,0 +1,100 @@
+/* Emergency pill and call sheet. Red is kept for this one purpose so it always reads as "urgent". */
+.emergency-pill {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 41;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px 0 11px;
+  border: 1px solid #991b1b;
+  border-radius: 999px;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  background: #991b1b;
+  box-shadow: 0 4px 14px -8px rgba(127, 29, 29, .8);
+  cursor: pointer;
+  transition: transform .2s ease, background .2s ease;
+}
+.emergency-pill:hover { background: #7f1d1d; transform: translateY(-1px); }
+.emergency-pill:focus-visible { outline: 2px solid #991b1b; outline-offset: 3px; }
+
+/* Desktop only: sits to the left of the theme toggle (36px wide, 18px from the edge). Phones get the icon in the
+   top bar instead (see MobileHeader). */
+.emergency-pill { display: none; }
+@media (min-width: 901px) {
+  .emergency-pill { display: inline-flex; right: 66px; }
+}
+
+/* Phone top bar icon. Same size as its neighbours, red so it stands apart. */
+.emergency-icon-button { color: #fff; border-color: #991b1b; background: #991b1b; }
+.emergency-icon-button:hover { background: #7f1d1d; }
+
+.emergency-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(17, 34, 27, .6);
+}
+.emergency-sheet {
+  position: relative;
+  width: min(100%, 460px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 26px 22px 20px;
+  border-radius: 20px;
+  color: var(--ink, #1c2b26);
+  background: var(--card, #fff);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .25);
+}
+.emergency-sheet h2 { margin: 0 34px 6px 0; font-size: 22px; line-height: 1.2; }
+.emergency-lead { margin: 0 0 16px; color: var(--muted, #5a6b64); font-size: 14px; line-height: 1.5; }
+.emergency-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink, #1c2b26);
+  background: transparent;
+  cursor: pointer;
+}
+.emergency-close:hover { background: rgba(127, 127, 127, .15); }
+.emergency-close:focus-visible, .emergency-call:focus-visible { outline: 2px solid #991b1b; outline-offset: 2px; }
+
+.emergency-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.emergency-call {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--line, rgba(0, 0, 0, .14));
+  border-radius: 14px;
+  color: var(--ink, #1c2b26);
+  text-decoration: none;
+  background: var(--card, #fff);
+}
+.emergency-call:hover { border-color: #991b1b; }
+.emergency-call.is-primary { border-color: #991b1b; color: #fff; background: #991b1b; }
+.emergency-call.is-primary:hover { background: #7f1d1d; }
+.emergency-call-text { display: grid; min-width: 0; flex: 1; gap: 1px; }
+.emergency-call-text strong { font-size: 15px; }
+.emergency-call-text small { font-size: 12px; opacity: .8; }
+.emergency-call-number { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.emergency-foot { margin: 14px 0 0; color: var(--muted, #5a6b64); font-size: 12px; line-height: 1.5; }
+
+@media (max-width: 420px) {
+  .emergency-call-number { font-size: 15px; }
+}
