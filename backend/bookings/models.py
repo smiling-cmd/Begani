@@ -2,6 +2,7 @@ import uuid
 from django.db import models, transaction
 from django.utils import timezone
 from django.db.models import Q
+from encrypted_fields.fields import EncryptedTextField
 
 class Booking(models.Model):
     class Status(models.TextChoices):
@@ -14,6 +15,8 @@ class Booking(models.Model):
         CANCELLED_BY_THERAPIST = "cancelled_by_therapist", "Cancelled by Therapist"
         STUDENT_NO_SHOW = "student_no_show", "Student No Show"
         THERAPIST_NO_SHOW = "therapist_no_show", "Therapist No Show"
+
+    FREE_CANCELLATION_HOURS = 24
 
     ALLOWED = {
         "requested": {"confirmed", "declined", "expired", "cancelled_by_student"},
@@ -122,3 +125,26 @@ class BookingStatusHistory(models.Model):
 
     class Meta:
         verbose_name_plural = "Booking status histories"
+
+class NoShowReport(models.Model):
+    """A student says their counsellor did not show up. The refund goes out straight away; an admin reviews it."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Waiting for review"
+        UPHELD = "upheld", "Upheld"
+        DISMISSED = "dismissed", "Dismissed"
+
+    REPORT_WINDOW_HOURS = 24
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    booking = models.OneToOneField(Booking, on_delete=models.PROTECT, related_name="no_show_report")
+    reported_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+    note = EncryptedTextField(blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(default=timezone.now)
+    reviewed_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    admin_note = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]

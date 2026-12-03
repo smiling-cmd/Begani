@@ -20,6 +20,7 @@ import TherapistDashboard from './pages/TherapistDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminResources from './pages/AdminResources';
 import AdminActivities from './pages/AdminActivities';
+import AdminNoShows from './pages/AdminNoShows';
 import Insights from './pages/Insights';
 import Earnings from './pages/Earnings';
 import Settings from './pages/Settings';
@@ -75,6 +76,7 @@ function App() {
           <Route path="/admin-dashboard" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin-resources" element={<ProtectedRoute allowedRoles={['admin']}><AdminResources /></ProtectedRoute>} />
           <Route path="/admin-activities" element={<ProtectedRoute allowedRoles={['admin']}><AdminActivities /></ProtectedRoute>} />
+          <Route path="/admin-no-shows" element={<ProtectedRoute allowedRoles={['admin']}><AdminNoShows /></ProtectedRoute>} />
           <Route path="/insights" element={<ProtectedRoute allowedRoles={['therapist']}><Insights /></ProtectedRoute>} />
           <Route path="/earnings" element={<ProtectedRoute allowedRoles={['therapist']} allowUser={(user) => user.therapist_type !== 'school_counsellor'}><Earnings /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />

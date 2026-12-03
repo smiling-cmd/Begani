@@ -13,8 +13,13 @@ from django.db.models.functions import TruncMonth
 
 from messaging.models import ChatThread
 
-from .models import Booking, expire_stale_bookings
+from accounts.permissions import IsUniversityAdmin
+from administration.audit import log_admin_action
+
+from .models import Booking, NoShowReport, expire_stale_bookings
+from .noshow import NoShowError, report_therapist_no_show, review_report
 from .serializers import (
+    AdminNoShowSerializer,
     BookingCreateSerializer,
     StudentAppointmentSerializer,
     StudentBookingSerializer,
@@ -86,12 +91,20 @@ class StudentBookingCancelView(APIView):
             return Response({"error": "This appointment can no longer be cancelled."}, status=status.HTTP_400_BAD_REQUEST)
         if booking.starts_at <= timezone.now():
             return Response({"error": "This appointment has already started."}, status=status.HTTP_400_BAD_REQUEST)
+        # Confirmed sessions cancelled less than 24 hours ahead are not refunded and the counsellor is still paid.
+        late = (
+            booking.status == Booking.Status.CONFIRMED
+            and booking.starts_at - timezone.now() < timedelta(hours=Booking.FREE_CANCELLATION_HOURS)
+        )
         try:
-            booking.transition(Booking.Status.CANCELLED_BY_STUDENT, by_user=request.user, reason="Cancelled by student.")
+            booking.transition(Booking.Status.CANCELLED_BY_STUDENT, by_user=request.user, reason="Cancelled by student" + (" less than 24 hours before the session." if late else "."))
         except ValueError as error:
             return Response({"error": str(error)}, status=status.HTTP_400_BAD_REQUEST)
-        from payments.services import request_refund_if_paid
-        request_refund_if_paid(booking=booking, reason="Cancelled by student.")
+        from payments.services import queue_payout_for_booking, request_refund_if_paid
+        if late:
+            queue_payout_for_booking(booking.pk)
+        else:
+            request_refund_if_paid(booking=booking, reason="Cancelled by student.")
         booking.refresh_from_db()
         return Response(StudentAppointmentSerializer(booking).data)
 
@@ -254,3 +267,42 @@ class BookingStatusUpdateView(APIView):
                 {"error": "Could not update this booking. Please try again."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+# --- 4. Student reports that the counsellor did not show up (within 24 hours) ---
+class ReportNoShowView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        try:
+            report_therapist_no_show(pk, request.user, request.data.get("note", ""))
+        except NoShowError as error:
+            return Response({"error": str(error)}, status=error.code)
+        booking = Booking.objects.select_related('therapist', 'therapist__user').get(pk=pk)
+        return Response(StudentAppointmentSerializer(booking).data, status=status.HTTP_201_CREATED)
+
+
+# --- 5. Admin review queue for those reports ---
+class AdminNoShowListView(APIView):
+    permission_classes = [IsUniversityAdmin]
+
+    def get(self, request):
+        reports = NoShowReport.objects.select_related(
+            'booking__student', 'booking__therapist'
+        ).prefetch_related('booking__refunds')
+        wanted = request.query_params.get('status')
+        if wanted in NoShowReport.Status.values:
+            reports = reports.filter(status=wanted)
+        reports = reports.order_by('status', '-created_at')[:200]  # "pending" sorts first
+        return Response(AdminNoShowSerializer(reports, many=True).data)
+
+
+class AdminNoShowReviewView(APIView):
+    permission_classes = [IsUniversityAdmin]
+
+    def post(self, request, pk):
+        try:
+            report = review_report(pk, request.user, request.data.get("decision"), request.data.get("admin_note", ""))
+        except NoShowError as error:
+            return Response({"error": str(error)}, status=error.code)
+        log_admin_action(request, f"no_show_{report.status}", "NoShowReport", report.pk)
+        return Response({"id": str(report.pk), "status": report.status})

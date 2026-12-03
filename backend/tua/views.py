@@ -15,6 +15,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from .escalation import escalate_overdue_requests
 from .models import PriorityRequest, SafetyEvent, TuaConversation, TuaMessage, TuaRecommendation
 from .services import (
     TuaProviderError,
@@ -412,11 +413,7 @@ class TherapistPriorityRequestListView(APIView):
             return Response({"error": "Only therapists can view priority requests."}, status=status.HTTP_403_FORBIDDEN)
 
         now = timezone.now()
-        PriorityRequest.objects.filter(
-            therapist=therapist,
-            status=PriorityRequest.Status.REQUESTED,
-            respond_by__lte=now,
-        ).update(status=PriorityRequest.Status.EXPIRED)
+        escalate_overdue_requests(now)
 
         requests = PriorityRequest.objects.filter(
             therapist=therapist,
@@ -455,8 +452,7 @@ class AcceptPriorityRequestView(APIView):
         if priority_request.status == PriorityRequest.Status.REQUESTED:
             now = timezone.now()
             if priority_request.respond_by <= now:
-                priority_request.status = PriorityRequest.Status.EXPIRED
-                priority_request.save(update_fields=["status"])
+                escalate_overdue_requests(now)
                 return Response({"error": "This priority request has expired."}, status=status.HTTP_410_GONE)
             priority_request.status = PriorityRequest.Status.ACCEPTED
             priority_request.responded_at = now

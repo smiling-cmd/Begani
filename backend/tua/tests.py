@@ -324,3 +324,107 @@ class TuaPastChatsTests(APITestCase):
         self.assertEqual(response.data["conversation_id"], str(self.old.id))
         self.assertEqual(self.old.messages.count(), 4)
         self.assertEqual(newer.messages.count(), 1)
+
+
+class PriorityEscalationTests(APITestCase):
+    def make_counsellor(self, name, kind=TherapistProfile.Type.SCHOOL, approved=True):
+        user = User.objects.create_user(
+            email=f"{name.lower().replace(' ', '')}@example.com", password="test-password",
+            role=User.Role.THERAPIST, is_active=True,
+        )
+        return TherapistProfile.objects.create(
+            user=user, type=kind, category=TherapistProfile.Category.COUNSELLOR, display_name=name,
+            format=TherapistProfile.Format.ONLINE,
+            status=TherapistProfile.Status.APPROVED if approved else TherapistProfile.Status.PENDING,
+        )
+
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        self.timedelta, self.timezone = timedelta, timezone
+        self.student_user = User.objects.create_user(
+            email="esc-student@example.com", password="test-password", role=User.Role.STUDENT, is_active=True,
+        )
+        self.student = StudentProfile.objects.create(user=self.student_user, alias="esc-student")
+        self.first = self.make_counsellor("Amina First")
+        self.second = self.make_counsellor("Brian Second")
+        self.third = self.make_counsellor("Chao Third")
+        self.client.force_authenticate(user=self.student_user)
+        response = self.client.post("/api/tua/priority/", {"source": "find_support"}, format="json")
+        self.pr = PriorityRequest.objects.get(id=response.data["id"])
+
+    def overdue(self):
+        PriorityRequest.objects.filter(pk=self.pr.pk).update(respond_by=self.timezone.now() - self.timedelta(seconds=1))
+
+    def run_escalation(self):
+        from tua.escalation import escalate_overdue_requests
+        return escalate_overdue_requests()
+
+    def test_request_before_15_minutes_is_left_alone(self):
+        self.assertEqual(self.run_escalation(), {"moved": 0, "expired": 0})
+        self.pr.refresh_from_db()
+        self.assertEqual(self.pr.therapist, self.first)
+
+    def test_overdue_request_moves_to_next_counsellor_with_fresh_15_minutes(self):
+        self.overdue()
+        self.assertEqual(self.run_escalation(), {"moved": 1, "expired": 0})
+        self.pr.refresh_from_db()
+        self.assertEqual(self.pr.therapist, self.second)
+        self.assertEqual(self.pr.status, PriorityRequest.Status.REQUESTED)
+        self.assertGreater(self.pr.respond_by, self.timezone.now() + self.timedelta(minutes=14))
+        self.assertTrue(ChatThread.objects.filter(student=self.student, therapist=self.second).exists())
+        self.assertTrue(Notification.objects.filter(user=self.second.user, type="priority_request").exists())
+        self.assertTrue(Notification.objects.filter(user=self.student_user, type="priority_moved").exists())
+
+    def test_running_twice_does_not_move_it_again(self):
+        self.overdue()
+        self.run_escalation()
+        self.assertEqual(self.run_escalation(), {"moved": 0, "expired": 0})
+        self.pr.refresh_from_db()
+        self.assertEqual(self.pr.therapist, self.second)
+
+    def test_accepted_request_is_never_moved(self):
+        self.client.force_authenticate(user=self.first.user)
+        self.assertEqual(self.client.post(f"/api/tua/priority/{self.pr.id}/accept/").status_code, 200)
+        self.overdue()
+        self.assertEqual(self.run_escalation(), {"moved": 0, "expired": 0})
+        self.pr.refresh_from_db()
+        self.assertEqual(self.pr.therapist, self.first)
+
+    def test_passes_through_everyone_then_expires_without_repeating(self):
+        for _ in range(2):
+            self.overdue()
+            self.run_escalation()
+        self.pr.refresh_from_db()
+        self.assertEqual(self.pr.therapist, self.third)
+        self.overdue()
+        self.assertEqual(self.run_escalation(), {"moved": 0, "expired": 1})
+        self.pr.refresh_from_db()
+        self.assertEqual(self.pr.status, PriorityRequest.Status.EXPIRED)
+        self.assertEqual(self.pr.tried_therapists.count(), 3)
+        self.assertTrue(Notification.objects.filter(user=self.student_user, type="priority_expired").exists())
+
+    def test_unapproved_and_other_kind_of_provider_are_skipped(self):
+        self.second.status = TherapistProfile.Status.PENDING
+        self.second.save(update_fields=["status"])
+        self.make_counsellor("Private Person", kind=TherapistProfile.Type.PRIVATE)
+        self.overdue()
+        self.run_escalation()
+        self.pr.refresh_from_db()
+        self.assertEqual(self.pr.therapist, self.third)
+
+    def test_old_counsellor_can_no_longer_accept_after_it_moved(self):
+        self.overdue()
+        self.client.force_authenticate(user=self.first.user)
+        response = self.client.post(f"/api/tua/priority/{self.pr.id}/accept/")
+        self.assertEqual(response.status_code, 410)
+        self.pr.refresh_from_db()
+        self.assertEqual(self.pr.therapist, self.second)
+        self.assertEqual(self.client.get("/api/tua/priority/assigned/").data, [])
+
+    def test_new_counsellor_sees_it_and_can_accept(self):
+        self.overdue()
+        self.client.force_authenticate(user=self.second.user)
+        listed = self.client.get("/api/tua/priority/assigned/").data
+        self.assertEqual([item["id"] for item in listed], [str(self.pr.id)])
+        self.assertEqual(self.client.post(f"/api/tua/priority/{self.pr.id}/accept/").status_code, 200)

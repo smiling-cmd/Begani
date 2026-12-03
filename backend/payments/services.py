@@ -221,11 +221,16 @@ class PayoutError(Exception):
     pass
 
 
+# A session the student cancelled less than 24 hours ahead is paid like a completed one
+# (its payout is only kept when no refund was issued).
+PAYABLE_BOOKING_STATUSES = (Booking.Status.COMPLETED, Booking.Status.CANCELLED_BY_STUDENT)
+
+
 def payable_payouts():
-    """Pending payouts for completed sessions whose therapist has a payout number."""
+    """Pending payouts for completed (or late-cancelled) sessions whose therapist has a payout number."""
     return Payout.objects.filter(
         status=Payout.Status.PENDING,
-        booking__status=Booking.Status.COMPLETED,
+        booking__status__in=PAYABLE_BOOKING_STATUSES,
         booking__therapist__payout_account__isnull=False,
     ).select_related("booking", "booking__therapist", "booking__therapist__payout_account")
 
@@ -270,7 +275,7 @@ def send_payout(payout_id):
         payout = Payout.objects.select_for_update().select_related("booking__therapist").get(pk=payout_id)
         if payout.status != Payout.Status.PENDING:
             raise PayoutError("Already sent or paid.")
-        if payout.booking.status != Booking.Status.COMPLETED:
+        if payout.booking.status not in PAYABLE_BOOKING_STATUSES:
             raise PayoutError("The session isn't marked completed.")
         account = TherapistPayoutAccount.objects.filter(therapist=payout.booking.therapist).first()
         if account is None:
@@ -359,7 +364,7 @@ def try_auto_payout(payout_id):
         if not auto_payouts_active():
             return None
         payout = Payout.objects.select_related("booking").get(pk=payout_id)
-        if payout.status != Payout.Status.PENDING or payout.booking.status != Booking.Status.COMPLETED:
+        if payout.status != Payout.Status.PENDING or payout.booking.status not in PAYABLE_BOOKING_STATUSES:
             return None
         if not TherapistPayoutAccount.objects.filter(therapist=payout.booking.therapist).exists():
             return None

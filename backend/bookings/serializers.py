@@ -90,15 +90,26 @@ class StudentAppointmentSerializer(serializers.ModelSerializer):
     duration_minutes = serializers.IntegerField(source='therapist.session_length_minutes', read_only=True)
     format = serializers.CharField(source='therapist.format', read_only=True)
     payment_status = serializers.SerializerMethodField()
+    can_report_no_show = serializers.SerializerMethodField()
+    no_show_report_status = serializers.SerializerMethodField()
 
     def get_payment_status(self, obj):
         from payments.services import payment_status_for
         return payment_status_for(obj, obj.fee_kes_snapshot)
 
+    def get_can_report_no_show(self, obj):
+        from .noshow import can_report
+        return can_report(obj)
+
+    def get_no_show_report_status(self, obj):
+        report = getattr(obj, 'no_show_report', None)
+        return report.status if report else None
+
     class Meta:
         model = Booking
         fields = (
             'id', 'starts_at', 'status', 'confirm_by', 'fee_kes_snapshot', 'payment_status',
+            'can_report_no_show', 'no_show_report_status',
             'therapist_id', 'therapist_name', 'therapist_title', 'duration_minutes', 'format',
         )
         read_only_fields = fields
@@ -107,3 +118,31 @@ class StudentAppointmentSerializer(serializers.ModelSerializer):
         user = getattr(obj.therapist, 'user', None)
         name = (getattr(user, 'full_name', '') or '').strip() or (obj.therapist.display_name or '').strip()
         return name or 'Your counsellor'
+
+
+class AdminNoShowSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    status = serializers.CharField()
+    created_at = serializers.DateTimeField()
+    reviewed_at = serializers.DateTimeField()
+    admin_note = serializers.CharField()
+    note = serializers.CharField()
+    booking_id = serializers.UUIDField(source='booking.id')
+    starts_at = serializers.DateTimeField(source='booking.starts_at')
+    fee_kes = serializers.IntegerField(source='booking.fee_kes_snapshot')
+    student_alias = serializers.CharField(source='booking.student.alias')
+    therapist_name = serializers.SerializerMethodField()
+    therapist_id = serializers.UUIDField(source='booking.therapist.id')
+    refund_status = serializers.SerializerMethodField()
+    therapist_no_shows_total = serializers.SerializerMethodField()
+
+    def get_therapist_name(self, obj):
+        return obj.booking.therapist.display_name
+
+    def get_refund_status(self, obj):
+        refund = obj.booking.refunds.first()
+        return refund.status if refund else ('not_paid' if obj.booking.fee_kes_snapshot else 'free')
+
+    def get_therapist_no_shows_total(self, obj):
+        from .models import NoShowReport
+        return NoShowReport.objects.filter(booking__therapist=obj.booking.therapist).count()

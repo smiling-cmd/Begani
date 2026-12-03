@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.db.models import Q
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -35,9 +36,9 @@ class TherapistEarningsView(APIView):
 
         rate = Decimal(str(getattr(settings, "PLATFORM_COMMISSION_PERCENT", "10")))
         bookings = (
-            Booking.objects.filter(
-                therapist=therapist,
-                status=Booking.Status.COMPLETED,
+            Booking.objects.filter(therapist=therapist).filter(
+                Q(status=Booking.Status.COMPLETED)
+                | Q(status=Booking.Status.CANCELLED_BY_STUDENT, payout__isnull=False)  # late cancellations are still paid
             )
             .select_related("student", "payout")
             .order_by("-starts_at")

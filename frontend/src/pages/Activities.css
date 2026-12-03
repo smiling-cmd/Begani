@@ -72,7 +72,7 @@
 .ax-kind { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .ax-kind-dialog { margin-top: 14px; }
 .ax-card h3 { margin: 0; color: var(--heading); font-family: var(--font-heading); font-size: 20px; font-weight: 400; line-height: 1.2; }
-.ax-desc { display: -webkit-box; margin: 0; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.ax-desc { display: -webkit-box; margin: 0; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
 .ax-facts { display: grid; gap: 7px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
 .ax-facts li { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .ax-facts svg { flex: 0 0 auto; color: var(--brand-teal-deep); }

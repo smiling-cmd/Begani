@@ -77,3 +77,7 @@
   .ap-tab { flex: 1; justify-content: center; padding: 0 10px; }
   .ap-actions .button { white-space: nowrap; }
 }
+
+.ap-report { align-self: flex-start; padding: 0; text-align: left; font-size: 13px; }
+.ap-report-field { display: grid; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.ap-report-field textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; resize: vertical; }

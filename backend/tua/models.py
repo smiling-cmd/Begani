@@ -111,6 +111,8 @@ class PriorityRequest(models.Model):
     respond_by = models.DateTimeField(help_text="created_at + 15 minutes")
     responded_at = models.DateTimeField(null=True, blank=True)
     accepted_at = models.DateTimeField(null=True, blank=True)
+    # Counsellors who were offered this request and did not respond in time
+    tried_therapists = models.ManyToManyField("counsellors.TherapistProfile", blank=True, related_name="passed_priority_requests")
 
     def __str__(self):
         return f"Priority Request for {self.student.alias} - {self.status}"

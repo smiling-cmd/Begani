@@ -36,6 +36,16 @@ cd backend && python manage.py test                    # backend tests
 cd frontend && npm run lint && npm run build           # lint and production build
 ```
 
+## Scheduled jobs
+
+One command does all the timed work (urgent requests moving to the next counsellor after 15 minutes, expiring unanswered booking requests, unpaid activity holds, payouts, and the retention purges). It is safe to run repeatedly:
+
+```
+python manage.py run_scheduled_jobs
+```
+
+Run it every minute from cron (`* * * * * cd /path/backend && python manage.py run_scheduled_jobs`) or any scheduler on your host. Use `--only payouts` to run a single job.
+
 ## Notes
 
 - Private chats, journals, TUA conversations and counsellor reports are encrypted at rest; set `ENCRYPTION_KEY`

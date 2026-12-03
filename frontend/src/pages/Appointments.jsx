@@ -12,6 +12,7 @@ const FORMATS = { online: ['Online', Video], in_person: ['In person', MapPin], b
 
 // Calm, student-friendly wording for every status.
 const PAST_LABELS = {
+  confirmed: { text: 'Session time has passed', tone: 'is-soft' },
   completed: { text: 'Completed', tone: 'is-done' },
   declined: { text: 'Couldn’t make this time', tone: 'is-soft' },
   expired: { text: 'Not confirmed in time', tone: 'is-soft' },
@@ -89,6 +90,8 @@ export default function Appointments() {
   const [paying, setPaying] = useState(null);
   const [busyId, setBusyId] = useState('');
   const [notice, setNotice] = useState({ type: '', text: '' });
+  const [reporting, setReporting] = useState(null);
+  const [reportNote, setReportNote] = useState('');
 
   useEffect(() => {
     if (!token) return undefined;
@@ -132,6 +135,12 @@ export default function Appointments() {
     }
   };
 
+  // Paid sessions: full refund when cancelled 24+ hours ahead, none (and the counsellor is paid) inside 24 hours.
+  const cancelTerms = (appointment) => {
+    if (!appointment || appointment.status !== 'confirmed' || appointment.payment_status !== 'paid') return null;
+    return new Date(appointment.starts_at).getTime() - Date.now() < 24 * 3_600_000 ? 'late' : 'refund';
+  };
+
   const cancel = async () => {
     const target = confirming;
     if (!target || busyId) return;
@@ -140,11 +149,31 @@ export default function Appointments() {
     try {
       const { data } = await api.post(`/api/bookings/${target.id}/cancel/`, {});
       setAppointments((current) => current.map((item) => (item.id === data.id ? data : item)));
-      setNotice({ type: 'success', text: `Your appointment with ${target.therapist_name} has been cancelled. The time is free for someone else.` });
+      const terms = target.terms;
+      setNotice({ type: 'success', text: `Your appointment with ${target.therapist_name} has been cancelled. The time is free for someone else.${terms === 'refund' ? ' Your payment will be refunded in full.' : ''}${terms === 'late' ? ' It was less than 24 hours away, so it is not refunded.' : ''}` });
       setConfirming(null);
     } catch (requestError) {
       setNotice({ type: 'error', text: requestError.response?.data?.error || 'Could not cancel. Please try again.' });
       setConfirming(null);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const reportNoShow = async () => {
+    const target = reporting;
+    if (!target || busyId) return;
+    setBusyId(target.id);
+    setNotice({ type: '', text: '' });
+    try {
+      const { data } = await api.post(`/api/bookings/${target.id}/report-no-show/`, { note: reportNote.trim() });
+      setAppointments((current) => current.map((item) => (item.id === data.id ? data : item)));
+      setNotice({ type: 'success', text: `Thanks for telling us. ${target.payment_status === 'paid' ? 'Your refund is on its way. ' : ''}An admin will review the report.` });
+      setReporting(null);
+      setReportNote('');
+    } catch (requestError) {
+      setNotice({ type: 'error', text: requestError.response?.data?.error || 'Could not send the report. Please try again.' });
+      setReporting(null);
     } finally {
       setBusyId('');
     }
@@ -209,7 +238,7 @@ export default function Appointments() {
             <MessageCircle size={16} /> {busyId === appointment.id && !confirming ? 'Opening…' : 'Message'}
           </button>
           {!waiting && <button type="button" className="button button-secondary" onClick={() => addToCalendar(appointment)}><CalendarPlus size={16} /> Add to calendar</button>}
-          <button type="button" className="text-button" onClick={() => setConfirming(appointment)}>{waiting ? 'Cancel request' : 'Cancel'}</button>
+          <button type="button" className="text-button" onClick={() => setConfirming({ ...appointment, terms: cancelTerms(appointment) })}>{waiting ? 'Cancel request' : 'Cancel'}</button>
         </div>
       </div>
     </article>
@@ -227,6 +256,10 @@ export default function Appointments() {
           </div>
           <span className="ap-row-when">{fullDate(appointment.starts_at)} · {fmt(appointment.starts_at, { hour: 'numeric', minute: '2-digit' })}</span>
           {PAST_HINT[appointment.status] && <span className="ap-row-hint">{PAST_HINT[appointment.status]}</span>}
+          {appointment.no_show_report_status === 'pending' && <span className="ap-row-hint">Report received{appointment.payment_status === 'paid' ? ', your refund is on its way,' : ''} and waiting for an admin to review.</span>}
+          {appointment.can_report_no_show && (
+            <button type="button" className="text-button ap-report" onClick={() => setReporting(appointment)}>Your counsellor didn’t show up? Tell us</button>
+          )}
         </div>
         <Link className="button button-secondary ap-rebook" to={`/therapist/${appointment.therapist_id}`}>
           {appointment.status === 'completed' ? 'Book again' : 'Pick another time'}
@@ -299,12 +332,31 @@ export default function Appointments() {
           onPaid={() => setRetry((value) => value + 1)}
         />
       )}
+      {reporting && (
+        <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyId) setReporting(null); }}>
+          <section className="dialog-card ap-dialog" role="dialog" aria-modal="true" aria-labelledby="ap-report-title">
+            <button type="button" className="icon-button dialog-close" onClick={() => setReporting(null)} aria-label="Close"><X size={20} /></button>
+            <h2 id="ap-report-title">Counsellor didn’t show up?</h2>
+            <p>{fullDate(reporting.starts_at)} at {fmt(reporting.starts_at, { hour: 'numeric', minute: '2-digit' })} with {reporting.therapist_name}. {reporting.payment_status === 'paid' ? 'You’ll get your full refund, and' : 'We’ll mark it as missed, and'} an admin will review what happened. You have 24 hours from the start time to report.</p>
+            <label className="ap-report-field">
+              <span>Anything we should know? (optional)</span>
+              <textarea value={reportNote} onChange={(event) => setReportNote(event.target.value)} maxLength={1000} rows={3} />
+            </label>
+            <div className="ap-dialog-actions">
+              <button type="button" className="button button-secondary" onClick={() => setReporting(null)} disabled={Boolean(busyId)}>Not now</button>
+              <button type="button" className="button" disabled={Boolean(busyId)} onClick={reportNoShow}>{busyId ? 'Sending…' : 'Send report'}</button>
+            </div>
+          </section>
+        </div>
+      )}
       {confirming && (
         <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirming(null); }}>
           <section className="dialog-card ap-dialog" role="dialog" aria-modal="true" aria-labelledby="ap-cancel-title">
             <button type="button" className="icon-button dialog-close" onClick={() => setConfirming(null)} aria-label="Close"><X size={20} /></button>
             <h2 id="ap-cancel-title">{confirming.status === 'requested' ? 'Cancel this request?' : 'Cancel this appointment?'}</h2>
             <p>{fullDate(confirming.starts_at)} at {fmt(confirming.starts_at, { hour: 'numeric', minute: '2-digit' })} with {confirming.therapist_name}. The time will go back to being available for others, and you can always book again.</p>
+            {confirming.terms === 'refund' && <p className="ap-hint">You’re cancelling more than 24 hours ahead, so you’ll get a full refund.</p>}
+            {confirming.terms === 'late' && <p className="ap-hint">This is less than 24 hours away, so cancelling now means no refund, and your counsellor is still paid for the time.</p>}
             <div className="ap-dialog-actions">
               <button type="button" className="button button-secondary" onClick={() => setConfirming(null)}>Keep it</button>
               <button type="button" className="button ap-danger" disabled={Boolean(busyId)} onClick={cancel}>{busyId ? 'Cancelling…' : 'Yes, cancel'}</button>

@@ -30,6 +30,7 @@
 .ap-chip.is-approved, .ap-chip.is-published { color: #14532d; background: #dcfce7; }
 .ap-chip.is-pending, .ap-chip.is-draft, .ap-chip.is-pending_review { color: #7a4b00; background: #fdf0cf; }
 .ap-chip.is-suspended, .ap-chip.is-cancelled, .ap-chip.is-left { color: #8a1c14; background: #fde2df; }
+.ap-chip.is-upheld { color: #14532d; background: #dcfce7; }
 .ap-chip.is-completed { color: #1d3d7a; background: #dfe8fb; }
 :root[data-theme='dark'] .ap-chip { color: #d6d9d2; background: rgba(255,255,255,.08); }
 :root[data-theme='dark'] .ap-chip.is-approved, :root[data-theme='dark'] .ap-chip.is-published { color: #9be3b4; background: rgba(155,227,180,.14); }
@@ -41,3 +42,4 @@
 .page-content:has(> .admin-content-page-wide) { grid-template-columns: minmax(0, 1fr); }
 .admin-content-panel.is-wide { max-width: 960px; }
 @media (max-width: 640px) { .ap-grid { grid-template-columns: 1fr; } .ap-row-actions { width: 100%; } }
+:root[data-theme='dark'] .ap-chip.is-upheld { color: #9be3b4; background: rgba(155,227,180,.14); }

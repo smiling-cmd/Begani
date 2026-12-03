@@ -17,6 +17,7 @@ import {
   PanelLeftOpen,
   Settings,
   UserRound,
+  UserX,
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import beganiLogo from '../assets/logo-light.png';
@@ -102,6 +103,7 @@ export default function Sidebar() {
             <NavItem icon={<HomeIcon size={18} />} label="Admin Portal" to="/admin-dashboard" active={location.pathname === '/admin-dashboard'} />
             <NavItem icon={<BookOpen size={18} />} label="Manage Resources" to="/admin-resources" active={location.pathname === '/admin-resources'} />
             <NavItem icon={<Mountain size={18} />} label="Manage Activities" to="/admin-activities" active={location.pathname === '/admin-activities'} />
+            <NavItem icon={<UserX size={18} />} label="Missed Sessions" to="/admin-no-shows" active={location.pathname === '/admin-no-shows'} />
             <button className="sidebar-link mobile-only-nav-item" type="button" onClick={handleLogout}>
               <span className="nav-item-icon"><LogOut size={18} /></span>
               <span className="nav-item-label">Log out</span>
