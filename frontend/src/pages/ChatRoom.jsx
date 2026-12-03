@@ -1,6 +1,7 @@
 import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import api from '../api';
+import { markThreadRead } from '../components/useUnreadMessages';
 import { ArrowLeft, Lock, RefreshCw, Send } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import { AuthContext } from '../context/AuthContext';
@@ -49,7 +50,13 @@ export default function ChatRoom() {
     };
   }, [id, token]);
 
+  // Showing the chat means its messages are read. Runs again when new ones arrive while it is open.
   const lastMessageId = thread?.messages?.[thread.messages.length - 1]?.id;
+  const unreadHere = thread?.unread_count || 0;
+  useEffect(() => {
+    if (unreadHere > 0 && !document.hidden) void markThreadRead(id);
+  }, [id, unreadHere, lastMessageId]);
+
   useEffect(() => {
     endOfChatRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [lastMessageId]);

@@ -8,6 +8,7 @@ from django.core.mail import send_mail
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import generics, status
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -16,7 +17,9 @@ from rest_framework.permissions import IsAuthenticated, AllowAny  # <-- Added Al
 from .google_auth import GoogleAuthError, GoogleNotConfigured, GoogleUnavailable, verify_google_credential
 from .models import StudentProfile, User
 from .serializers import UserRegistrationSerializer, UserProfileSerializer
-from .throttles import GoogleLoginThrottle, PasswordResetThrottle
+from .otp import can_resend, check_code, is_unverified_student, issue_code
+from .throttles import EmailCodeThrottle, GoogleLoginThrottle, PasswordResetThrottle
+from django.utils import timezone
 
 
 
@@ -24,28 +27,79 @@ class CustomTokenObtainPairView(TokenObtainPairView):
     """Use SimpleJWT's normal serializer for the email-based User model.
 
     SimpleJWT reads User.USERNAME_FIELD ("email") and therefore already
-    expects an ``email`` field in the token request. No request rewriting is
-    needed here.
+    expects an ``email`` field in the token request. The only addition: a
+    correct password on an account that was never confirmed gets a clear
+    "confirm your email" answer instead of "invalid login".
     """
+
+    def post(self, request, *args, **kwargs):
+        try:
+            return super().post(request, *args, **kwargs)
+        except AuthenticationFailed:
+            email = str(request.data.get('email', '')).strip().lower()
+            user = User.objects.filter(email__iexact=email).first()
+            if is_unverified_student(user) and user.check_password(str(request.data.get('password', ''))):
+                return Response(
+                    {'detail': 'Please confirm your email first. We can send you a new code.', 'code': 'email_not_verified', 'email': user.email},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            raise
 
 
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = UserRegistrationSerializer
-    permission_classes = [AllowAny]  
+    permission_classes = [AllowAny]
+    throttle_classes = [EmailCodeThrottle]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        
+        email_sent = issue_code(user)
+
         return Response({
             "user": {
                 "email": user.email,
                 "role": user.role,
-                "message": "Account created!"
-            }
+                "message": "Account created! Check your email for the 6-digit code.",
+            },
+            "verification_required": True,
+            "email_sent": email_sent,
         }, status=status.HTTP_201_CREATED)
+
+
+BAD_CODE = {'detail': 'That code is not right or has expired. Check it or ask for a new one.'}
+
+
+class VerifyEmailView(APIView):
+    """Enter the emailed code: the account switches on and the student is signed in."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [EmailCodeThrottle]
+
+    def post(self, request):
+        email = str(request.data.get('email', '')).strip().lower()
+        code = str(request.data.get('code', '')).strip()
+        user = User.objects.filter(email__iexact=email).first()
+        if not code.isdigit() or len(code) != 6 or not is_unverified_student(user) or not check_code(user, code):
+            return Response(BAD_CODE, status=status.HTTP_400_BAD_REQUEST)
+        refresh = RefreshToken.for_user(user)
+        return Response({'access': str(refresh.access_token), 'refresh': str(refresh)})
+
+
+class ResendCodeView(APIView):
+    """Send a new code. The answer is the same for every address so it cannot be used to find who has an account."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [EmailCodeThrottle]
+
+    def post(self, request):
+        email = str(request.data.get('email', '')).strip().lower()
+        user = User.objects.filter(email__iexact=email).first()
+        if is_unverified_student(user) and can_resend(user):
+            issue_code(user)
+        return Response({'detail': 'If that address is waiting to be confirmed, we have sent a new code.'})
 
 
 class UserProfileView(generics.RetrieveAPIView):
@@ -183,6 +237,7 @@ class GoogleLoginView(APIView):
             )
             user.set_unusable_password()
             user.is_active = True
+            user.email_verified_at = timezone.now()  # Google already confirmed the address
             user.save()
             StudentProfile.objects.create(user=user, alias=f"Student_{uuid.uuid4().hex[:6]}")
             created = True

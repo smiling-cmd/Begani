@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Moon, Pause, Play } from 'lucide-react';
+import { Moon, Pause, Play, Repeat } from 'lucide-react';
 import api from '../../api';
 import { SOUNDS, createAmbientPlayer } from '../../utils/ambientSound';
 import './FocusSleep.css';
@@ -21,13 +21,16 @@ export default function SleepSoundsCard() {
   const [volume, setVolume] = useState(50);
   const [timerMinutes, setTimerMinutes] = useState(30);
   const [notice, setNotice] = useState('');
+  const [repeat, setRepeat] = useState(true);
+  const [endsAt, setEndsAt] = useState(null);
+  const [now, setNow] = useState(0);
 
   const [player] = useState(createAmbientPlayer);
   const audioRef = useRef(null);
   const getAudio = () => {
     if (!audioRef.current) {
       audioRef.current = new Audio();
-      audioRef.current.loop = true;
+      audioRef.current.loop = true; // updated by the Repeat switch
       audioRef.current.volume = 0.5;
     }
     return audioRef.current;
@@ -38,6 +41,13 @@ export default function SleepSoundsCard() {
     player.dispose();
     audioRef.current?.pause();
   }, [player]);
+
+  // Tick once a second while a sleep timer is running so the countdown is visible.
+  useEffect(() => {
+    if (!endsAt) return undefined;
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [endsAt]);
 
   useEffect(() => {
     let live = true;
@@ -62,6 +72,7 @@ export default function SleepSoundsCard() {
 
   const stop = (message = '') => {
     window.clearTimeout(sleepTimeout.current);
+    setEndsAt(null);
     player.stop();
     audioRef.current?.pause();
     setPlaying(false);
@@ -75,6 +86,7 @@ export default function SleepSoundsCard() {
       const track = tracks.find((item) => item.id === kind);
       const audio = getAudio();
       audio.src = track.src;
+      audio.loop = repeat;
       ok = await audio.play().then(() => true, () => false);
     } else {
       ok = await player.play(kind);
@@ -86,8 +98,18 @@ export default function SleepSoundsCard() {
     setPlaying(true);
     setNotice('');
     if (timerMinutes > 0) {
+      setNow(Date.now());
+      setEndsAt(Date.now() + timerMinutes * 60 * 1000);
       sleepTimeout.current = window.setTimeout(() => stop('Sleep timer finished. Sleep well.'), timerMinutes * 60 * 1000);
+    } else {
+      setEndsAt(null);
     }
+  };
+
+  const toggleRepeat = () => {
+    const next = !repeat;
+    setRepeat(next);
+    if (audioRef.current) audioRef.current.loop = next;
   };
 
   const chooseSound = (kind) => {
@@ -99,6 +121,8 @@ export default function SleepSoundsCard() {
     setTimerMinutes(minutes);
     if (playing) {
       window.clearTimeout(sleepTimeout.current);
+      setEndsAt(minutes > 0 ? Date.now() + minutes * 60 * 1000 : null);
+      setNow(Date.now());
       if (minutes > 0) {
         sleepTimeout.current = window.setTimeout(() => stop('Sleep timer finished. Sleep well.'), minutes * 60 * 1000);
       }
@@ -135,6 +159,13 @@ export default function SleepSoundsCard() {
             </button>
           ))}
         </div>
+        {useTracks && (
+          <div className="chip-row" role="group" aria-label="Repeat">
+            <button type="button" className="practice-chip" aria-pressed={repeat} onClick={toggleRepeat}>
+              <Repeat size={14} aria-hidden="true" /> Repeat {repeat ? 'on' : 'off'}
+            </button>
+          </div>
+        )}
         <div className="chip-row" role="group" aria-label="Sleep timer">
           {TIMERS.map((item) => (
             <button
@@ -156,7 +187,9 @@ export default function SleepSoundsCard() {
       </label>
 
       <p className="practice-guide" role="status">
-        {notice || (playing ? `${options.find((item) => item.key === current)?.label} is playing.` : 'Choose a sound and press play.')}
+        {notice || (playing
+          ? `${options.find((item) => item.key === current)?.label} is playing.${endsAt ? ` Stops in ${Math.max(0, Math.ceil((endsAt - now) / 1000)) >= 60 ? `${Math.ceil(Math.max(0, endsAt - now) / 60000)} min` : `${Math.max(0, Math.ceil((endsAt - now) / 1000))}s`}.` : ''}`
+          : 'Choose a sound and press play.')}
       </p>
 
       <div className="practice-actions">

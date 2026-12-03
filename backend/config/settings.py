@@ -204,6 +204,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'tua_chat': os.environ.get('TUA_CHAT_RATE_LIMIT', '30/hour'),
         'password_reset': os.environ.get('PASSWORD_RESET_RATE_LIMIT', '10/hour'),
+        'email_code': os.environ.get('EMAIL_CODE_RATE_LIMIT', '30/hour'),
         'google_login': os.environ.get('GOOGLE_LOGIN_RATE_LIMIT', '30/hour'),
         'payment_start': os.environ.get('PAYMENT_START_RATE_LIMIT', '20/hour'),
     },

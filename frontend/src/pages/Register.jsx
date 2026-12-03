@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { LoaderCircle, Mail, UserRound } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
-import api, { API_BASE_URL } from '../api';
+import { API_BASE_URL } from '../api';
 import AuthLayout, { AuthDivider, AuthField, PasswordField } from '../components/AuthLayout';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import { homeAfterLogin } from '../utils/authRouting';
@@ -71,33 +71,18 @@ export default function Register() {
     }
 
     setIsSubmitting(true);
-    let accountCreated = false;
 
     try {
-      await axios.post(`${API_BASE_URL}/api/auth/register/`, {
+      const { data } = await axios.post(`${API_BASE_URL}/api/auth/register/`, {
         email,
         password: formData.password,
+        full_name: name,
         phone: '',
       });
-      accountCreated = true;
-
-      const { data: tokens } = await axios.post(`${API_BASE_URL}/api/token/`, {
-        email,
-        password: formData.password,
-      });
-
-      const { data: profile } = await api.patch(
-        '/api/auth/me/update/',
-        { full_name: name },
-        { headers: { Authorization: `Bearer ${tokens.access}` } },
-      );
-
-      login(tokens.access, profile, tokens.refresh);
-      navigate(profile.role === 'therapist' ? '/therapist-dashboard' : '/onboarding', { replace: true });
+      // The account switches on once the emailed code is entered.
+      navigate('/verify-email', { state: { email: email.toLowerCase(), emailSent: data.email_sent }, replace: true });
     } catch (requestError) {
-      setError(accountCreated
-        ? 'Your account was created, but profile setup could not be completed. Please log in to continue.'
-        : getErrorMessage(requestError));
+      setError(getErrorMessage(requestError));
     } finally {
       setIsSubmitting(false);
     }

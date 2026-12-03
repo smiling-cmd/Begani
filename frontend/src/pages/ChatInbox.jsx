@@ -7,6 +7,7 @@ import { AuthContext } from '../context/AuthContext';
 import { formatThreadTime, initials } from './chatFormat';
 import './Chat.css';
 import { SkeletonList } from '../components/Skeleton';
+import { refreshUnread } from '../components/useUnreadMessages';
 
 export default function ChatInbox() {
   const { user, token } = useContext(AuthContext);
@@ -25,6 +26,7 @@ export default function ChatInbox() {
         });
         setThreads(data);
         setError('');
+        void refreshUnread();
       } catch {
         if (!controller.signal.aborted) setError('Could not load conversations. Please try again.');
       } finally {
@@ -84,15 +86,19 @@ export default function ChatInbox() {
                   const latestMessage = thread.messages[thread.messages.length - 1];
                   const otherName = nameFor(thread);
                   const mine = latestMessage?.sender_role === user?.role;
+                  const unreadCount = thread.unread_count || 0;
                   return (
                     <li key={thread.id}>
-                      <Link className="chat-thread-row" to={`/chat/${thread.id}`}>
+                      <Link className={`chat-thread-row${unreadCount > 0 ? ' is-unread' : ''}`} to={`/chat/${thread.id}`} aria-label={unreadCount > 0 ? `${otherName}, ${unreadCount} unread` : undefined}>
                         <span className="chat-avatar" aria-hidden="true">{initials(otherName)}</span>
                         <span className="chat-thread-copy">
                           <strong>{otherName}</strong>
                           <span>{latestMessage ? `${mine ? 'You: ' : ''}${latestMessage.body}` : 'No messages yet. Say hello.'}</span>
                         </span>
-                        <time className="chat-thread-date" dateTime={latestMessage?.sent_at}>{latestMessage ? formatThreadTime(latestMessage.sent_at) : ''}</time>
+                        <span className="chat-thread-side">
+                          <time className="chat-thread-date" dateTime={latestMessage?.sent_at}>{latestMessage ? formatThreadTime(latestMessage.sent_at) : ''}</time>
+                          {unreadCount > 0 && <span className="chat-unread-badge" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+                        </span>
                       </Link>
                     </li>
                   );

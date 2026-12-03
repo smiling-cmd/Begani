@@ -33,7 +33,12 @@ export default function Login() {
 
       login(tokens.access, profile, tokens.refresh);
       navigate(homeAfterLogin(profile), { replace: true });
-    } catch {
+    } catch (requestError) {
+      if (requestError.response?.data?.code === 'email_not_verified') {
+        // Right password, but the email was never confirmed: send a new code and open the code screen.
+        navigate('/verify-email', { state: { email: requestError.response.data.email, sendNow: true }, replace: true });
+        return;
+      }
       setError('Invalid email or password.');
     } finally {
       setIsSubmitting(false);

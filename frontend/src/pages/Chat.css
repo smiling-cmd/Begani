@@ -58,3 +58,9 @@
 
 .chat-room-title p a { color: var(--forest, #234a3a); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 :root[data-theme='dark'] .chat-room-title p a { color: #a9d9bd; }
+
+.chat-thread-list .chat-thread-side { display: grid; flex: none; justify-items: end; align-self: flex-start; gap: 6px; }
+.chat-thread-list .chat-thread-side .chat-thread-date { margin-top: 3px; }
+.chat-thread-list .is-unread .chat-thread-copy strong { font-weight: 800; }
+.chat-thread-list .is-unread .chat-thread-copy span { color: var(--ink); font-weight: 600; }
+.chat-unread-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--forest, #234a3a); color: #fff; font-size: 11px; font-weight: 800; }

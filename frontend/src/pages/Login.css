@@ -17,3 +17,6 @@
 @media (max-width: 900px) {
   .begani-login-glass { width: min(100%, 620px); }
 }
+
+.auth-inline-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.auth-inline-link:disabled { opacity: .6; text-decoration: none; cursor: default; }

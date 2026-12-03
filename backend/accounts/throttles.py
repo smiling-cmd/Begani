@@ -13,3 +13,9 @@ class GoogleLoginThrottle(AnonRateThrottle):
 
 class PaymentStartThrottle(UserRateThrottle):
     scope = 'payment_start'
+
+
+class EmailCodeThrottle(AnonRateThrottle):
+    """Limit sign-up, code entry and re-sending from one client."""
+
+    scope = 'email_code'

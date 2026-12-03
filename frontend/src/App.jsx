@@ -34,6 +34,7 @@ import ChatRoom from './pages/ChatRoom';
 import NotFound from './pages/NotFound';
 import LegalPage from './pages/LegalPage';
 import ForgotPassword from './pages/ForgotPassword';
+import VerifyEmail from './pages/VerifyEmail';
 import ResetPassword from './pages/ResetPassword';
 import { PageSkeleton } from './components/Skeleton';
 
@@ -90,6 +91,7 @@ function App() {
           <Route path="/chat/:id" element={<ProtectedRoute><ChatRoom /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/reset-password/:uid/:token" element={<ResetPassword />} />
 
 

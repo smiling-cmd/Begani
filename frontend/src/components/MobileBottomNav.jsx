@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import useSwipeNavigation from './useSwipeNavigation';
+import useUnreadMessages from './useUnreadMessages';
 import './MobileBottomNav.css';
 
 const CHAT_PATHS = ['/chats', '/therapist-chats'];
@@ -33,7 +34,7 @@ const NAV_BY_ROLE = {
     tabs: [
       { label: 'Home', icon: Home, to: '/home' },
       { label: 'TUA', icon: Sparkles, to: '/tua' },
-      { label: 'Messages', icon: MessageSquare, to: '/chats', match: isChatPath },
+      { label: 'Messages', icon: MessageSquare, to: '/chats', match: isChatPath, unread: true },
       { label: 'Wellbeing', icon: Leaf, to: '/wellbeing' },
     ],
     more: [
@@ -47,7 +48,7 @@ const NAV_BY_ROLE = {
   therapist: {
     tabs: [
       { label: 'Bookings', icon: Calendar, to: '/therapist-dashboard' },
-      { label: 'Chats', icon: MessageSquare, to: '/therapist-chats', match: isChatPath },
+      { label: 'Chats', icon: MessageSquare, to: '/therapist-chats', match: isChatPath, unread: true },
       { label: 'Insights', icon: BarChart, to: '/insights' },
       // School counsellor sessions are free, so they have no earnings page.
       { label: 'Earnings', icon: DollarSign, to: '/earnings', hideFor: (user) => user?.therapist_type === 'school_counsellor' },
@@ -70,6 +71,7 @@ export default function MobileBottomNav() {
   const { user, logout } = useContext(AuthContext);
   const location = useLocation();
   const navigate = useNavigate();
+  const unread = useUnreadMessages();
   const moreButtonRef = useRef(null);
   const sheetRef = useRef(null);
   // The sheet is "open" only for the page it was opened on, so any navigation
@@ -175,7 +177,10 @@ export default function MobileBottomNav() {
                 className={`mobile-nav-item${active && !open ? ' is-active' : ''}`}
                 aria-current={active ? 'page' : undefined}
               >
-                <span className="mobile-nav-icon"><Icon size={21} aria-hidden="true" /></span>
+                <span className="mobile-nav-icon">
+                  <Icon size={21} aria-hidden="true" />
+                  {item.unread && unread.total > 0 && <span className="mobile-nav-dot" aria-label={`${unread.total} unread`} role="img" />}
+                </span>
                 <span className="mobile-nav-label">{item.label}</span>
               </Link>
             );

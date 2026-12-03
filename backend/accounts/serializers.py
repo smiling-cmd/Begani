@@ -1,10 +1,13 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
+from .otp import is_unverified_student
 from .models import User, StudentProfile
 import uuid
 import re
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
+    # Declared by hand so an unconfirmed address can sign up again (the model's unique check would refuse it).
+    email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
     full_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
 
@@ -20,8 +23,11 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Use your university email, ending in .ac.ke."
             )
-        if User.objects.filter(email__iexact=email).exists():
+        existing = User.objects.filter(email__iexact=email).first()
+        if existing is not None and not is_unverified_student(existing):
             raise serializers.ValidationError("An account with this email already exists.")
+        # Someone who never confirmed this address may try again: it gets a new password and code.
+        self.unverified_user = existing
         return email
 
     def validate_password(self, value):
@@ -29,21 +35,23 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
+        # Accounts stay switched off until the emailed code is entered.
+        user = getattr(self, 'unverified_user', None)
+        if user is not None:
+            user.set_password(validated_data['password'])
+            user.full_name = validated_data['full_name']
+            user.phone = validated_data.get('phone', '')
+            user.save(update_fields=['password', 'full_name', 'phone'])
+            return user
         user = User.objects.create_user(
             email=validated_data['email'],
             password=validated_data['password'],
             full_name=validated_data['full_name'],
             phone=validated_data.get('phone', ''),
-            role=User.Role.STUDENT
+            role=User.Role.STUDENT,
+            is_active=False,
         )
-        user.is_active = True 
-        user.save()
-        
-        # ONLY create a StudentProfile if the role is student
-        if user.role == 'student':
-            temp_alias = f"Student_{str(uuid.uuid4())[:6]}"
-            StudentProfile.objects.create(user=user, alias=temp_alias)
-            
+        StudentProfile.objects.create(user=user, alias=f"Student_{str(uuid.uuid4())[:6]}")
         return user
 
 class UserProfileSerializer(serializers.ModelSerializer):

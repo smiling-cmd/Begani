@@ -131,3 +131,80 @@ class MessagingApiTests(APITestCase):
         self.assertEqual(first.status_code, 201)
         self.assertEqual(second.status_code, 403)
         self.assertEqual(ChatMessage.objects.filter(thread=thread).count(), 1)
+
+
+class UnreadMessagesTests(APITestCase):
+    def setUp(self):
+        self.student_user = User.objects.create_user(email="u-s@example.com", password="x", role=User.Role.STUDENT, is_active=True)
+        self.student = StudentProfile.objects.create(user=self.student_user, alias="u-student")
+        self.therapist_user = User.objects.create_user(email="u-t@example.com", password="x", role=User.Role.THERAPIST, is_active=True)
+        self.therapist = TherapistProfile.objects.create(
+            user=self.therapist_user, type=TherapistProfile.Type.SCHOOL, category=TherapistProfile.Category.COUNSELLOR,
+            display_name="Dr U", format=TherapistProfile.Format.ONLINE, status=TherapistProfile.Status.APPROVED,
+        )
+        self.thread = ChatThread.objects.create(student=self.student, therapist=self.therapist)
+
+    def say(self, user, body="hi", kind=ChatMessage.Kind.TEXT):
+        return ChatMessage.objects.create(thread=self.thread, sender=user, body=body, kind=kind)
+
+    def unread(self, user):
+        self.client.force_authenticate(user)
+        return self.client.get("/api/messaging/unread/").data
+
+    def test_only_messages_from_the_other_person_count(self):
+        self.say(self.therapist_user)
+        self.say(self.therapist_user)
+        self.say(self.student_user)
+        ChatMessage.objects.create(thread=self.thread, sender=None, kind=ChatMessage.Kind.SYSTEM, body="note")
+        self.assertEqual(self.unread(self.student_user), {"total": 2, "threads": {str(self.thread.id): 2}})
+        self.assertEqual(self.unread(self.therapist_user)["total"], 1)
+
+    def test_nothing_unread_gives_zero(self):
+        self.assertEqual(self.unread(self.student_user), {"total": 0, "threads": {}})
+
+    def test_thread_list_carries_unread_count_per_thread(self):
+        self.say(self.therapist_user)
+        self.client.force_authenticate(self.student_user)
+        rows = self.client.get("/api/messaging/threads/").data
+        self.assertEqual(rows[0]["unread_count"], 1)
+        self.client.force_authenticate(self.therapist_user)
+        self.assertEqual(self.client.get("/api/messaging/threads/").data[0]["unread_count"], 0)
+
+    def test_opening_the_chat_marks_their_messages_read_and_not_the_senders_own(self):
+        self.say(self.therapist_user)
+        mine = self.say(self.student_user)
+        self.client.force_authenticate(self.student_user)
+        res = self.client.post(f"/api/messaging/{self.thread.id}/read/")
+        self.assertEqual(res.data, {"marked": 1})
+        self.assertEqual(self.unread(self.student_user)["total"], 0)
+        # the therapist still has not read the student's message
+        mine.refresh_from_db()
+        self.assertIsNone(mine.read_at)
+        self.assertEqual(self.unread(self.therapist_user)["total"], 1)
+        self.client.force_authenticate(self.student_user)
+        self.assertEqual(self.client.post(f"/api/messaging/{self.thread.id}/read/").data, {"marked": 0})
+
+    def test_new_message_after_reading_is_unread_again(self):
+        self.say(self.therapist_user)
+        self.client.force_authenticate(self.student_user)
+        self.client.post(f"/api/messaging/{self.thread.id}/read/")
+        self.say(self.therapist_user, "another")
+        self.assertEqual(self.unread(self.student_user)["total"], 1)
+
+    def test_cannot_mark_someone_elses_thread_and_login_is_required(self):
+        stranger = User.objects.create_user(email="stranger@example.com", password="x", role=User.Role.STUDENT, is_active=True)
+        StudentProfile.objects.create(user=stranger, alias="stranger")
+        self.say(self.therapist_user)
+        self.client.force_authenticate(stranger)
+        self.assertEqual(self.client.post(f"/api/messaging/{self.thread.id}/read/").status_code, 404)
+        self.assertEqual(self.unread(self.student_user)["total"], 1)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get("/api/messaging/unread/").status_code, 401)
+
+    def test_detail_still_works_with_after_filter(self):
+        self.say(self.therapist_user)
+        self.client.force_authenticate(self.student_user)
+        res = self.client.get(f"/api/messaging/{self.thread.id}/", {"after": "2000-01-01T00:00:00Z"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(len(res.data["messages"]), 1)
+        self.assertEqual(res.data["unread_count"], 1)

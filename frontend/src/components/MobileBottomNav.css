@@ -227,3 +227,6 @@
 @media (max-width: 900px) {
   html, body { overscroll-behavior-x: none; }
 }
+
+.mobile-nav-icon { position: relative; }
+.mobile-nav-dot { position: absolute; top: 1px; left: calc(50% + 6px); width: 10px; height: 10px; border-radius: 50%; background: #e0523d; box-shadow: 0 0 0 2px var(--card, #fff); }

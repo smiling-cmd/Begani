@@ -1,10 +1,17 @@
 import json
+import re
+from datetime import timedelta
 from typing import cast
+from unittest import mock
 
+from django.core import mail
+from django.core.cache import cache
 from django.http import HttpResponse
 from rest_framework.test import APIClient, APITestCase
 
-from .models import StudentProfile, User
+from django.utils import timezone
+
+from .models import StudentProfile, User, VerificationCode
 
 
 class RegistrationSignInTests(APITestCase):
@@ -27,6 +34,10 @@ class RegistrationSignInTests(APITestCase):
             ),
         )
         self.assertEqual(registration.status_code, 201)
+        # The account stays off until the emailed code is entered.
+        self.assertFalse(User.objects.get(email="new-student@jkuat.ac.ke").is_active)
+        code = re.search(r"code is (\d{6})", mail.outbox[-1].body).group(1)
+        self.client.post("/api/auth/verify-email/", {"email": "new-student@jkuat.ac.ke", "code": code}, format="json")
 
         token_response = cast(
             HttpResponse,
@@ -359,3 +370,134 @@ class GoogleLoginTests(APITestCase):
         with patch("accounts.google_auth.id_token.verify_oauth2_token", side_effect=TransportError("offline")):
             response = self.client.post(self.URL, {"credential": "x.y.z"}, format="json")
         self.assertEqual(response.status_code, 503)
+
+
+class EmailVerificationTests(APITestCase):
+    EMAIL = "verify-me@jkuat.ac.ke"
+    PASSWORD = "test-password-123"
+
+    def setUp(self):
+        cache.clear()  # the sign-up and code limits are counted per client
+
+    def register(self, **extra):
+        return self.client.post(
+            "/api/auth/register/", {"email": self.EMAIL, "password": self.PASSWORD, "full_name": "Verify Me", **extra}, format="json"
+        )
+
+    def sent_code(self):
+        return re.search(r"code is (\d{6})", mail.outbox[-1].body).group(1)
+
+    def verify(self, code, email=None):
+        return self.client.post("/api/auth/verify-email/", {"email": email or self.EMAIL, "code": code}, format="json")
+
+    def test_register_emails_a_code_and_keeps_account_off(self):
+        response = self.register()
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.json()["verification_required"])
+        self.assertEqual(mail.outbox[-1].to, [self.EMAIL])
+        user = User.objects.get(email=self.EMAIL)
+        self.assertFalse(user.is_active)
+        self.assertIsNone(user.email_verified_at)
+        self.assertEqual(user.full_name, "Verify Me")
+        self.assertTrue(StudentProfile.objects.filter(user=user).exists())
+
+    def test_cannot_sign_in_before_verifying_and_is_told_why(self):
+        self.register()
+        res = self.client.post("/api/token/", {"email": self.EMAIL, "password": self.PASSWORD}, format="json")
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.json()["code"], "email_not_verified")
+        wrong = self.client.post("/api/token/", {"email": self.EMAIL, "password": "nope-nope-1"}, format="json")
+        self.assertEqual(wrong.status_code, 401)
+
+    def test_right_code_activates_and_returns_tokens(self):
+        self.register()
+        res = self.verify(self.sent_code())
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("access", res.json())
+        user = User.objects.get(email=self.EMAIL)
+        self.assertTrue(user.is_active)
+        self.assertIsNotNone(user.email_verified_at)
+        signed_in = self.client.post("/api/token/", {"email": self.EMAIL, "password": self.PASSWORD}, format="json")
+        self.assertEqual(signed_in.status_code, 200)
+
+    def test_code_works_only_once(self):
+        self.register()
+        code = self.sent_code()
+        self.assertEqual(self.verify(code).status_code, 200)
+        self.assertEqual(self.verify(code).status_code, 400)
+
+    def test_wrong_code_is_refused_and_five_wrong_guesses_burn_the_code(self):
+        self.register()
+        code = self.sent_code()
+        wrong = "000000" if code != "000000" else "111111"
+        for _ in range(5):
+            self.assertEqual(self.verify(wrong).status_code, 400)
+        self.assertEqual(self.verify(code).status_code, 400)
+        self.assertFalse(User.objects.get(email=self.EMAIL).is_active)
+
+    def test_expired_code_is_refused(self):
+        self.register()
+        VerificationCode.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self.verify(self.sent_code()).status_code, 400)
+
+    def test_resend_gives_a_new_code_and_the_old_one_stops_working(self):
+        self.register()
+        old = self.sent_code()
+        VerificationCode.objects.update(created_at=timezone.now() - timedelta(minutes=2))
+        self.assertEqual(self.client.post("/api/auth/resend-code/", {"email": self.EMAIL}, format="json").status_code, 200)
+        self.assertEqual(len(mail.outbox), 2)
+        new = self.sent_code()
+        if new != old:
+            self.assertEqual(self.verify(old).status_code, 400)
+        self.assertEqual(self.verify(new).status_code, 200)
+
+    def test_resend_inside_a_minute_sends_nothing_and_unknown_emails_look_the_same(self):
+        self.register()
+        first = self.client.post("/api/auth/resend-code/", {"email": self.EMAIL}, format="json")
+        unknown = self.client.post("/api/auth/resend-code/", {"email": "ghost@jkuat.ac.ke"}, format="json")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(first.json(), unknown.json())
+
+    def test_unverified_address_can_sign_up_again_with_a_new_password(self):
+        self.register()
+        again = self.client.post(
+            "/api/auth/register/", {"email": self.EMAIL, "password": "another-pass-456", "full_name": "Real Owner"}, format="json"
+        )
+        self.assertEqual(again.status_code, 201)
+        self.assertEqual(User.objects.filter(email=self.EMAIL).count(), 1)
+        self.assertEqual(StudentProfile.objects.filter(user__email=self.EMAIL).count(), 1)
+        self.assertEqual(self.verify(self.sent_code()).status_code, 200)
+        self.assertEqual(
+            self.client.post("/api/token/", {"email": self.EMAIL, "password": "another-pass-456"}, format="json").status_code, 200
+        )
+        self.assertEqual(
+            self.client.post("/api/token/", {"email": self.EMAIL, "password": self.PASSWORD}, format="json").status_code, 401
+        )
+
+    def test_verified_or_switched_off_accounts_cannot_be_taken_over(self):
+        self.register()
+        self.verify(self.sent_code())
+        self.assertEqual(self.register(password="hijack-pass-999").status_code, 400)
+        banned = User.objects.create_user(email="banned@jkuat.ac.ke", password="x", role=User.Role.STUDENT, is_active=False, email_verified_at=timezone.now())
+        res = self.client.post("/api/auth/register/", {"email": banned.email, "password": "hijack-pass-999"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(self.verify("123456", email=banned.email).status_code, 400)
+
+    def test_deactivated_old_account_is_never_reactivated_by_a_code(self):
+        user = User.objects.create_user(email="old@jkuat.ac.ke", password="x", role=User.Role.STUDENT, is_active=False, email_verified_at=timezone.now())
+        self.assertEqual(self.client.post("/api/auth/resend-code/", {"email": user.email}, format="json").status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_email_failure_does_not_break_sign_up_and_resend_recovers(self):
+        with mock.patch("accounts.otp.send_mail", side_effect=OSError("smtp down")):
+            res = self.register()
+        self.assertEqual(res.status_code, 201)
+        self.assertFalse(res.json()["email_sent"])
+        VerificationCode.objects.update(created_at=timezone.now() - timedelta(minutes=2))
+        self.client.post("/api/auth/resend-code/", {"email": self.EMAIL}, format="json")
+        self.assertEqual(self.verify(self.sent_code()).status_code, 200)
+
+    def test_garbage_codes_are_refused(self):
+        self.register()
+        for bad in ("", "abc123", "12345", "1234567", None):
+            self.assertEqual(self.verify(bad).status_code, 400)

@@ -1,6 +1,6 @@
 from typing import cast
 
-from django.db.models import Prefetch
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.db import transaction
 from django.utils import timezone
@@ -32,6 +32,17 @@ def thread_queryset(user, since=None):
         visible_threads(user)
         .select_related("student", "therapist")
         .prefetch_related(Prefetch("messages", queryset=messages))
+        .annotate(unread_count=Count("messages", filter=unread_filter(user)))
+    )
+
+
+def unread_filter(user, prefix="messages__"):
+    """Messages from the other person (not system notes) that this user has not opened yet."""
+    return (
+        Q(**{f"{prefix}read_at__isnull": True})
+        & Q(**{f"{prefix}sender__isnull": False})
+        & ~Q(**{f"{prefix}sender": user})
+        & Q(**{f"{prefix}kind__in": [ChatMessage.Kind.TEXT, ChatMessage.Kind.BOOKING_INVITE]})
     )
 
 
@@ -105,3 +116,29 @@ class SendMessageView(APIView):
                 body="You have a new message in your Begani chat.",
             )
         return Response({"id": str(message.id), "status": "sent"}, status=status.HTTP_201_CREATED)
+
+
+class UnreadSummaryView(APIView):
+    """How many unread messages the signed-in person has. Cheap enough to poll for the menu dot."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        threads = visible_threads(request.user).annotate(unread=Count("messages", filter=unread_filter(request.user)))
+        counts = {str(t.pk): t.unread for t in threads if t.unread}
+        return Response({"total": sum(counts.values()), "threads": counts})
+
+
+class MarkThreadReadView(APIView):
+    """Opening a chat marks the other person's messages as read."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, thread_id):
+        thread = get_object_or_404(visible_threads(request.user), id=thread_id)
+        updated = (
+            ChatMessage.objects.filter(thread=thread)
+            .filter(unread_filter(request.user, prefix=""))
+            .update(read_at=timezone.now())
+        )
+        return Response({"marked": updated})

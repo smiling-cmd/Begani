@@ -36,6 +36,22 @@ cd backend && python manage.py test                    # backend tests
 cd frontend && npm run lint && npm run build           # lint and production build
 ```
 
+## Sign-up email codes
+
+New students get a 6-digit code by email (valid 10 minutes, 5 tries). While developing, the code is printed in the backend terminal. For real emails set these before starting the backend:
+
+```
+DJANGO_EMAIL_HOST=smtp.gmail.com
+DJANGO_EMAIL_PORT=587
+DJANGO_EMAIL_USE_TLS=True
+DJANGO_EMAIL_HOST_USER=you@gmail.com
+DJANGO_EMAIL_HOST_PASSWORD=<app password>
+DJANGO_DEFAULT_FROM_EMAIL=Begani <you@gmail.com>
+DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+```
+
+With a Gmail address, use an App Password (Google Account, Security, 2-Step Verification, App passwords), not your normal password.
+
 ## Scheduled jobs
 
 One command does all the timed work (urgent requests moving to the next counsellor after 15 minutes, expiring unanswered booking requests, unpaid activity holds, payouts, and the retention purges). It is safe to run repeatedly:

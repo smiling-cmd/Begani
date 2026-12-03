@@ -20,6 +20,7 @@ import {
   UserX,
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
+import useUnreadMessages from './useUnreadMessages';
 import beganiLogo from '../assets/logo-light.png';
 import tuaImage from '../assets/TUA.png';
 import MobileHeader from './MobileHeader';
@@ -40,6 +41,7 @@ export default function Sidebar() {
   const { user, logout } = useContext(AuthContext);
   const location = useLocation();
   const navigate = useNavigate();
+  const unread = useUnreadMessages();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const isTherapist = user?.role === 'therapist';
   const isAdmin = user?.role === 'admin';
@@ -112,7 +114,7 @@ export default function Sidebar() {
         ) : isTherapist ? (
           <>
             <NavItem icon={<Calendar size={18} />} label="Appointments" to="/therapist-dashboard" active={location.pathname === '/therapist-dashboard'} />
-            <NavItem icon={<MessageCircle size={18} />} label="Chats" to="/therapist-chats" active={isChatRoute} />
+            <NavItem icon={<MessageCircle size={18} />} label="Chats" to="/therapist-chats" active={isChatRoute} badge={unread.total} />
             <NavItem icon={<BarChart size={18} />} label="Insights" to="/insights" active={location.pathname === '/insights'} />
             {user?.therapist_type !== 'school_counsellor' && (
               <NavItem icon={<DollarSign size={18} />} label="Earnings" to="/earnings" active={location.pathname === '/earnings'} />
@@ -128,7 +130,7 @@ export default function Sidebar() {
             <NavGroup label="Main" />
             <NavItem icon={<HomeIcon size={18} />} label="Home" to="/home" active={location.pathname === '/home'} />
             <NavItem icon={<img className="tua-nav-icon" src={tuaImage} alt="" />} label="TUA Assistant" to="/tua" active={location.pathname === '/tua'} />
-            <NavItem icon={<MessageCircle size={18} />} label="Messages" to="/chats" active={isChatRoute} />
+            <NavItem icon={<MessageCircle size={18} />} label="Messages" to="/chats" active={isChatRoute} badge={unread.total} />
             <NavItem icon={<CalendarCheck size={18} />} label="Appointments" to="/appointments" active={location.pathname === '/appointments'} />
             <NavItem icon={<CalendarDays size={18} />} label="Calendar" to="/calendar" active={location.pathname === '/calendar'} />
             <NavGroup label="Wellbeing" />
@@ -173,17 +175,18 @@ function NavGroup({ label }) {
   return <span className="sidebar-group-label" aria-hidden="true"><span>{label}</span></span>;
 }
 
-function NavItem({ icon, label, active, to }) {
+function NavItem({ icon, label, active, to, badge = 0 }) {
   return (
     <Link
       className={`sidebar-link${active ? ' is-active' : ''}`}
       to={to}
-      aria-label={label}
+      aria-label={badge > 0 ? `${label}, ${badge} unread` : label}
       title={label}
       aria-current={active ? 'page' : undefined}
     >
-      <span className="nav-item-icon">{icon}</span>
+      <span className="nav-item-icon">{icon}{badge > 0 && <span className="nav-unread-dot" aria-hidden="true" />}</span>
       <span className="nav-item-label">{label}</span>
+      {badge > 0 && <span className="nav-unread-count" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}
     </Link>
   );
 }
