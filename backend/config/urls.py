@@ -31,6 +31,8 @@ urlpatterns = [
     path('api/notifications/', include('notifications.urls')),
 
     path('api/payments/', include('payments.urls')),
+    path('api/administration/', include('administration.urls')),
+    path('api/admin/', include('administration.urls')),
 ]
 
 if settings.DEBUG:

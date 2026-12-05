@@ -252,12 +252,14 @@ export default function CalendarPage() {
                 </>
               )}
             </div>
-            <dl className="calendar-stats">
-              <div><dt><i className="calendar-dot dot-session" /> Appointments</dt><dd>{monthCounts.session}</dd></div>
-              <div><dt><i className="calendar-dot dot-activity" /> Activities</dt><dd>{monthCounts.activity}</dd></div>
-              <div><dt><i className="calendar-dot dot-mood" /> Check-ins</dt><dd>{monthCounts.mood}</dd></div>
+            <div className="calendar-stats">
+              <dl className="calendar-stats-list">
+                <div><dt><i className="calendar-dot dot-session" /> Appointments</dt><dd>{monthCounts.session}</dd></div>
+                <div><dt><i className="calendar-dot dot-activity" /> Activities</dt><dd>{monthCounts.activity}</dd></div>
+                <div><dt><i className="calendar-dot dot-mood" /> Check-ins</dt><dd>{monthCounts.mood}</dd></div>
+              </dl>
               <p className="calendar-stats-note">in {monthLabel}</p>
-            </dl>
+            </div>
           </section>
         )}
 

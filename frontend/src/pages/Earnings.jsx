@@ -23,10 +23,12 @@ export default function Earnings() {
   const [earnings, setEarnings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!token) return undefined;
     let active = true;
+    // attempt changes when the person taps "Try again"
 
     api.get('/api/payments/earnings/')
       .then((response) => {
@@ -36,14 +38,14 @@ export default function Earnings() {
       })
       .catch(() => {
         if (!active) return;
-        setError('Could not load your earnings right now. Please refresh to try again.');
+        setError('Could not load your earnings right now. Check your connection and try again.');
       })
       .finally(() => {
         if (active) setLoading(false);
       });
 
     return () => { active = false; };
-  }, [token]);
+  }, [token, attempt]);
 
   const items = earnings?.items ?? [];
   const commissionRate = Number(earnings?.commission_rate_percent ?? 0);
@@ -59,7 +61,12 @@ export default function Earnings() {
           <p>Students pay BEGANI. After each session you mark it completed, and BEGANI sends your share by M-Pesa, minus the commission.</p>
         </header>
 
-        {error && <p className="form-message error" role="alert">{error}</p>}
+        {error && (
+          <div className="form-message error" role="alert">
+            <p style={{ margin: '0 0 8px' }}>{error}</p>
+            <button type="button" className="button button-secondary" onClick={() => { setError(''); setLoading(true); setAttempt((count) => count + 1); }}>Try again</button>
+          </div>
+        )}
         <PayoutAccountCard />
         {earnings?.estimated && (
           <p className="report-note">

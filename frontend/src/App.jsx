@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { useContext } from 'react';
+import { Suspense, lazy, useContext } from 'react';
 import AuthProvider from './context/AuthProvider';
 import { AuthContext } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -9,34 +9,35 @@ import EmergencyHelp from './components/EmergencyHelp';
 
 // Pages
 import Login from './pages/Login';
-import Register from './pages/Register';
-import OnboardingName from './pages/OnboardingName';
-import WelcomeScreen from './pages/WelcomeScreen';
-import Home from './pages/Home';
-import Tua from './pages/Tua';
-import FindSupport from './pages/FindSupport';
-import TherapistProfile from './pages/TherapistProfile';
-import TherapistDashboard from './pages/TherapistDashboard';
-import AdminDashboard from './pages/AdminDashboard';
-import AdminResources from './pages/AdminResources';
-import AdminActivities from './pages/AdminActivities';
-import AdminNoShows from './pages/AdminNoShows';
-import Insights from './pages/Insights';
-import Earnings from './pages/Earnings';
-import Settings from './pages/Settings';
-import Resources from './pages/Resources';
-import Activities from './pages/Activities';
-import Wellbeing from './pages/Wellbeing';
-import Calendar from './pages/Calendar';
-import Appointments from './pages/Appointments';
-import ChatInbox from './pages/ChatInbox';
-import ChatRoom from './pages/ChatRoom';
-import NotFound from './pages/NotFound';
-import LegalPage from './pages/LegalPage';
-import ForgotPassword from './pages/ForgotPassword';
-import VerifyEmail from './pages/VerifyEmail';
-import ResetPassword from './pages/ResetPassword';
+const Register = lazy(() => import('./pages/Register'));
+const OnboardingName = lazy(() => import('./pages/OnboardingName'));
+const WelcomeScreen = lazy(() => import('./pages/WelcomeScreen'));
+const Home = lazy(() => import('./pages/Home'));
+const Tua = lazy(() => import('./pages/Tua'));
+const FindSupport = lazy(() => import('./pages/FindSupport'));
+const TherapistProfile = lazy(() => import('./pages/TherapistProfile'));
+const TherapistDashboard = lazy(() => import('./pages/TherapistDashboard'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdminResources = lazy(() => import('./pages/AdminResources'));
+const AdminActivities = lazy(() => import('./pages/AdminActivities'));
+const AdminNoShows = lazy(() => import('./pages/AdminNoShows'));
+const Insights = lazy(() => import('./pages/Insights'));
+const Earnings = lazy(() => import('./pages/Earnings'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Resources = lazy(() => import('./pages/Resources'));
+const Activities = lazy(() => import('./pages/Activities'));
+const Wellbeing = lazy(() => import('./pages/Wellbeing'));
+const Calendar = lazy(() => import('./pages/Calendar'));
+const Appointments = lazy(() => import('./pages/Appointments'));
+const ChatInbox = lazy(() => import('./pages/ChatInbox'));
+const ChatRoom = lazy(() => import('./pages/ChatRoom'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const LegalPage = lazy(() => import('./pages/LegalPage'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 import { PageSkeleton } from './components/Skeleton';
+import ErrorBoundary from './components/ErrorBoundary';
 
 
 const homeFor = (role) => (role === 'admin' ? '/admin-dashboard' : role === 'therapist' ? '/therapist-dashboard' : '/home');
@@ -58,6 +59,8 @@ function App() {
       <AuthProvider>
         <Router>
           <PlayerProvider>
+          <ErrorBoundary>
+          <Suspense fallback={<PageSkeleton />}>
           <Routes>
           {/* PUBLIC ROUTES */}
           <Route path="/" element={<Login />} />
@@ -96,6 +99,8 @@ function App() {
 
 
         </Routes>
+          </Suspense>
+          </ErrorBoundary>
           </PlayerProvider>
       </Router>
     </AuthProvider>

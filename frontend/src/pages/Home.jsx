@@ -163,9 +163,9 @@ export default function Home() {
 
           {/* Mood Check-in Card */}
           <section id="check-in" className="card home-card">
-            <h3 className="home-card-title">
+            <h2 className="home-card-title">
               <Sun size={20} aria-hidden="true" /> Daily Mood Check-in
-            </h3>
+            </h2>
             <p className="home-mood-prompt">How are you feeling today?</p>
 
             <div className="home-mood-wheel">
@@ -189,9 +189,9 @@ export default function Home() {
 
           {/* Quick Access */}
           <section className="card home-card">
-             <h3 className="home-card-title">
+             <h2 className="home-card-title">
               <Zap size={20} aria-hidden="true" /> At a Glance
-            </h3>
+            </h2>
             <div className="home-quick-access-list">
                 <QuickAccessItem
                   icon={<Calendar size={18} />}

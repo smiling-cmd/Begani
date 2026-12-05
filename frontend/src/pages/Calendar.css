@@ -114,8 +114,9 @@
 .calendar-next-when { color: rgba(255, 255, 255, .88); font-size: .92rem; }
 .calendar-next-button { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; color: #234a3a; background: #fff; font: inherit; font-size: .85rem; font-weight: 700; text-decoration: none; cursor: pointer; }
 .calendar-next-button:hover { background: #f1f7f2; }
-.calendar-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--card, #fff); align-content: center; }
-.calendar-stats > div { display: grid; gap: 6px; padding: 6px 8px; text-align: center; }
+.calendar-stats-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; padding: 0; }
+.calendar-stats { display: grid; gap: 10px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--card, #fff); align-content: center; }
+.calendar-stats-list > div { display: grid; gap: 6px; padding: 6px 8px; text-align: center; }
 .calendar-stats dt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .calendar-stats dd { margin: 0; color: var(--heading); font-family: var(--font-heading); font-size: 1.9rem; line-height: 1; }
 .calendar-stats-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 11px; text-align: center; }
@@ -126,7 +127,7 @@
 
 .calendar-empty-day { min-height: 0; padding: 14px 0 8px; }
 .calendar-empty-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
-.calendar-empty-links a { color: var(--forest, #234a3a); font-size: 12.5px; font-weight: 700; }
+.calendar-empty-links a { color: var(--ink); text-decoration: underline; font-size: 12.5px; font-weight: 700; }
 .calendar-coming { margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .calendar-coming h3 { margin: 0 0 8px; color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .calendar-coming ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

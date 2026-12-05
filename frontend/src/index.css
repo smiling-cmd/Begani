@@ -13,3 +13,8 @@
 @import './styles/light-polish.css'; /* Editorial light theme tokens and polish */
 @import './styles/dark-mode.css'; /* Night mode */
 @import './styles/role-home-polish.css'; /* Therapist/admin surfaces and the Home scroll story */
+
+.app-error { display: grid; justify-items: center; gap: 14px; max-width: 460px; min-height: 100vh; margin: 0 auto; padding: 24px; align-content: center; text-align: center; }
+.app-error h1 { margin: 0; font-family: var(--font-heading); font-weight: 400; color: var(--heading); }
+.app-error p { margin: 0; color: var(--muted); line-height: 1.6; }
+.app-error-home { color: var(--muted); font-size: 14px; }

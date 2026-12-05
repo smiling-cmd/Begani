@@ -50,7 +50,7 @@ export default function TherapistDashboard() {
       setSlots(Array.isArray(slotRes.data) ? slotRes.data : []);
       setThreads(Array.isArray(threadRes.data) ? threadRes.data : []);
     } catch (error) {
-      setNotice({ type: 'error', text: error.response?.data?.error || 'Could not load your dashboard.' });
+      setNotice({ type: 'error', retry: true, text: error.response?.data?.error || 'Could not load your dashboard.' });
     } finally {
       setLoading(false);
     }
@@ -155,7 +155,12 @@ export default function TherapistDashboard() {
         </h1>
         <p className="muted-copy therapist-dashboard-subtitle">Manage your appointments, availability, and chats here.</p>
 
-        {notice.text && <div role="status" className={`form-message ${notice.type}`}>{notice.text}</div>}
+        {notice.text && (
+          <div role="status" className={`form-message ${notice.type}`}>
+            {notice.text}
+            {notice.retry && <button type="button" className="button button-secondary" style={{ marginLeft: 12 }} onClick={() => { setNotice({ type: '', text: '' }); setLoading(true); void fetchDashboard(); if (priorityError) { setPriorityLoading(true); void fetchPriorityRequests(); } }}>Try again</button>}
+          </div>
+        )}
 
         <div className="therapist-dashboard-stats">
           <StatCard title="Booked this year" value={loading ? '—' : totalBookings} icon={<CalendarDays size={18} />} />
@@ -170,7 +175,7 @@ export default function TherapistDashboard() {
             <span className="therapist-priority-badge">Urgent</span>
           </div>
           {priorityLoading ? <SkeletonList label="Loading priority requests" rows={2} /> : priorityError ? (
-            <p style={muted} role="alert">{priorityError}</p>
+            <p style={muted} role="alert">{priorityError} <button type="button" className="text-button" onClick={() => { setPriorityLoading(true); void fetchPriorityRequests(); }}>Try again</button></p>
           ) : activePriorityRequests.length === 0 ? (
             <p style={muted}>No active priority requests.</p>
           ) : (

@@ -199,3 +199,33 @@ class ResourceReferenceEditTests(ResourceAdminTests):
         r = self.client.patch(url, {"title": "Sleep v3", "clear_references": "true"}, format="multipart")
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(res.references.count(), 0)
+
+
+class AdminReportTests(AdminBase):
+    def test_report_requires_admin_and_returns_period_summary(self):
+        start = timezone.localdate().replace(day=1).isoformat()
+        end = timezone.localdate().isoformat()
+
+        response = self.client.get("/api/administration/reports/", {"start": start, "end": end})
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["period"], {"start": start, "end": end})
+        self.assertIn("bookings", response.data)
+        self.assertIn("payments", response.data)
+
+        student = APIClient()
+        student.force_authenticate(self.student_user)
+        denied = student.get("/api/administration/reports/")
+        self.assertEqual(denied.status_code, 403)
+
+    def test_report_rejects_invalid_dates_and_exports_csv(self):
+        invalid = self.client.get("/api/administration/reports/", {"start": "2026-12-10", "end": "2026-12-01"})
+        self.assertEqual(invalid.status_code, 400)
+
+        response = self.client.get("/api/administration/reports/csv/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/csv")
+        self.assertIn("Begani Admin Report", response.content.decode())
+        query_response = self.client.get("/api/administration/reports/", {"format": "csv"})
+        self.assertEqual(query_response.status_code, 200)
+        self.assertEqual(query_response["Content-Type"], "text/csv")
+        self.assertTrue(AuditLog.objects.filter(action="report.generate").exists())

@@ -152,7 +152,7 @@ export default function FindSupport() {
                     <div className="fs-card-head">
                       <div className="fs-avatar" aria-hidden="true">{initials(therapist.display_name)}</div>
                       <div className="fs-card-who">
-                        <h3>{therapist.display_name}</h3>
+                        <h2>{therapist.display_name}</h2>
                         <p>{therapist.title || (isSchool ? 'School counsellor' : 'Therapist')}</p>
                       </div>
                     </div>

@@ -207,6 +207,82 @@
   text-align: right;
 }
 
+/* ---------- Admin reports ---------- */
+
+.admin-report-toolbar {
+  align-items: flex-end;
+  margin-bottom: 18px;
+}
+
+.admin-report-dates {
+  display: flex;
+  gap: 10px;
+}
+
+.admin-report-dates .admin-form-field {
+  width: 150px;
+}
+
+.admin-report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.admin-report-table {
+  padding: 18px;
+}
+
+.admin-report-table h2 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.admin-report-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-report-table th,
+.admin-report-table td {
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.admin-report-table th {
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: capitalize;
+  text-align: left;
+}
+
+.admin-report-table td {
+  color: var(--heading);
+  font-weight: 800;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .admin-report-toolbar,
+  .admin-report-dates {
+    align-items: stretch;
+  }
+
+  .admin-report-dates {
+    width: 100%;
+  }
+
+  .admin-report-dates .admin-form-field {
+    width: 50%;
+  }
+
+  .admin-report-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------- Phones ---------- */
 
 @media (max-width: 640px) {

@@ -25,9 +25,9 @@ export default function LateNightPrompt() {
         <Moon size={32} color="#E07A5F" />
       </div>
       <div style={{ flex: 1 }}>
-        <h3 style={{ margin: '0 0 0.4rem', color: 'white', fontSize: '1.2rem' }}>
+        <h2 style={{ margin: '0 0 0.4rem', color: 'white', fontSize: '1.2rem' }}>
           Can't sleep?
-        </h3>
+        </h2>
         <p style={{ margin: '0 0 1rem', color: '#d6e0da', lineHeight: 1.5 }}>
           It's okay. Take a moment for yourself. You don't have to figure everything out tonight.
         </p>
@@ -37,7 +37,7 @@ export default function LateNightPrompt() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '8px',
-            background: '#E07A5F',
+            background: '#b4472f',
             color: 'white',
             padding: '0.6rem 1.2rem',
             borderRadius: '999px',

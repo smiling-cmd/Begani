@@ -13,10 +13,12 @@ export default function Insights() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!token) return undefined;
     let active = true;
+    // attempt changes when the person taps "Try again"
 
     api.get('/api/bookings/insights/')
       .then((response) => {
@@ -26,14 +28,14 @@ export default function Insights() {
       })
       .catch(() => {
         if (!active) return;
-        setError('Could not load your insights right now. Please refresh to try again.');
+        setError('Could not load your insights right now. Check your connection and try again.');
       })
       .finally(() => {
         if (active) setLoading(false);
       });
 
     return () => { active = false; };
-  }, [token]);
+  }, [token, attempt]);
 
   const monthly = data?.monthly ?? [];
   const isSchool = data?.audience === 'school';
@@ -52,7 +54,12 @@ export default function Insights() {
           <p>Your appointments, chats and anonymised insights. You never see a student&apos;s phone number; students appear by alias.</p>
         </header>
 
-        {error && <p className="form-message error" role="alert">{error}</p>}
+        {error && (
+          <div className="form-message error" role="alert">
+            <p style={{ margin: '0 0 8px' }}>{error}</p>
+            <button type="button" className="button button-secondary" onClick={() => { setError(''); setLoading(true); setAttempt((count) => count + 1); }}>Try again</button>
+          </div>
+        )}
 
         <div className="report-stats">
           <StatCard title={`Booked in ${year}`} value={loading ? dash : data?.booked_this_year ?? 0} />
