@@ -1,6 +1,7 @@
 from datetime import date
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 from accounts.models import User
 from counsellors.models import TherapistProfile, TherapistVerification
 
@@ -424,7 +425,7 @@ class Command(BaseCommand):
                 category_matches=True,
                 id_matched=True,
                 certificates_seen=True,
-                verified_at=date(2026, 11, 1),
+                verified_at=timezone.now(),
             )
 
             self.stdout.write(self.style.SUCCESS(f"  ✓     {email}"))

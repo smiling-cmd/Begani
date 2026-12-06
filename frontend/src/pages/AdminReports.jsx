@@ -4,7 +4,7 @@ import api from '../api';
 import Sidebar from '../components/Sidebar';
 import { getErrorMessage } from '../components/admin/adminHelpers';
 import { SkeletonList } from '../components/Skeleton';
-import './TherapistReports.css';
+import './AdminReports.css';
 
 const toDate = (date) => {
   const year = date.getFullYear();

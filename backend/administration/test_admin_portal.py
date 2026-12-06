@@ -1,5 +1,7 @@
 from datetime import date, timedelta
+from io import StringIO
 
+from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -229,3 +231,24 @@ class AdminReportTests(AdminBase):
         self.assertEqual(query_response.status_code, 200)
         self.assertEqual(query_response["Content-Type"], "text/csv")
         self.assertTrue(AuditLog.objects.filter(action="report.generate").exists())
+
+
+class SeedDemosTests(TestCase):
+    def test_seed_demos_is_repeatable_and_clear_removes_demo_records(self):
+        call_command("seed_demos", stdout=StringIO())
+        call_command("seed_demos", stdout=StringIO())
+
+        demo_students = User.objects.filter(email__endswith="@begani.test", role=User.Role.STUDENT)
+        self.assertEqual(demo_students.count(), 6)
+        month_start = timezone.localdate().replace(day=1)
+        self.assertTrue(all(
+            timezone.localdate(user.date_joined) >= month_start
+            for user in demo_students
+        ))
+        self.assertTrue(Activity.objects.filter(title="Sunrise Campus Walk").exists())
+        self.assertTrue(Booking.objects.filter(student__user__email__endswith="@begani.test").exists())
+        self.assertTrue(Payment.objects.exists())
+
+        call_command("seed_demos", clear=True, stdout=StringIO())
+        self.assertFalse(User.objects.filter(email__endswith="@begani.test", role=User.Role.STUDENT).exists())
+        self.assertFalse(Booking.objects.filter(student__isnull=False).filter(student__user__email__endswith="@begani.test").exists())

@@ -68,3 +68,14 @@ Run it every minute from cron (`* * * * * cd /path/backend && python manage.py r
   in production (see `backend/.env.example`).
 - Payments use Paystack (M-Pesa); set `PAYSTACK_SECRET_KEY` and the webhook URL in production.
 - Run `python manage.py purge_tua_conversations` on a daily schedule to clear expired TUA chats.
+
+## Demo data
+
+For presentations, fill a development database with demo students, bookings, payments, refunds, no-show reports and activity sign-ups so the admin reports show real numbers:
+
+```
+python manage.py seed_demo            # add the data (skips if already there)
+python manage.py seed_demo --reset    # remove it and add it again
+```
+
+Demo accounts use `@begani.test` addresses and the password `Demo-Pass-2026` (admin: `demo.admin@begani.test`, student: `demo.student1@begani.test`). It only runs with `DEBUG` on, or with `--force`.

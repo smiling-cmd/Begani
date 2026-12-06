@@ -61,7 +61,11 @@ const NAV_BY_ROLE = {
       { label: 'Resources', icon: BookOpen, to: '/admin-resources' },
       { label: 'Activities', icon: Mountain, to: '/admin-activities' },
     ],
-    more: [{ label: 'Settings', icon: Settings, to: '/settings' }],
+    more: [
+      { label: 'Reports', icon: BarChart, to: '/admin-reports' },
+      { label: 'Missed sessions', icon: Sparkles, to: '/admin-no-shows' },
+      { label: 'Settings', icon: Settings, to: '/settings' },
+    ],
   },
 };
 
