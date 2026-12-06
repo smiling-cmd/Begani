@@ -48,6 +48,13 @@ class BookingCreateSerializer(serializers.ModelSerializer):
             slot.status = AvailabilitySlot.Status.BOOKED
             slot.save(update_fields=['status'])
 
+            from notifications.models import Notification
+            Notification.objects.create(
+                user=booking.therapist.user,
+                type="booking_requested",
+                body=f"A student requested a session on {booking._when()}. Please confirm or decline within 48 hours.",
+            )
+
         return booking
 
 class TherapistBookingSerializer(serializers.ModelSerializer):

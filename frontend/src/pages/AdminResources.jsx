@@ -347,12 +347,30 @@ export default function AdminResources() {
                     </button>
                   </div>
                   <div className="admin-form-grid" style={{ marginTop: '10px' }}>
-                    <input placeholder="Author(s)" value={ref.author} onChange={(e) => updateReference(index, 'author', e.target.value)} />
-                    <input placeholder="Year" type="number" value={ref.year} onChange={(e) => updateReference(index, 'year', e.target.value)} />
-                    <input placeholder="Title" value={ref.title} onChange={(e) => updateReference(index, 'title', e.target.value)} />
-                    <input placeholder="Publication" value={ref.publication} onChange={(e) => updateReference(index, 'publication', e.target.value)} />
-                    <input placeholder="URL" value={ref.url} onChange={(e) => updateReference(index, 'url', e.target.value)} />
-                    <input placeholder="DOI" value={ref.doi} onChange={(e) => updateReference(index, 'doi', e.target.value)} />
+                    <label className="admin-form-field">
+                      <span>Author(s)</span>
+                      <input value={ref.author} onChange={(e) => updateReference(index, 'author', e.target.value)} />
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Year</span>
+                      <input type="number" value={ref.year} onChange={(e) => updateReference(index, 'year', e.target.value)} />
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Title</span>
+                      <input value={ref.title} onChange={(e) => updateReference(index, 'title', e.target.value)} />
+                    </label>
+                    <label className="admin-form-field">
+                      <span>Publication</span>
+                      <input value={ref.publication} onChange={(e) => updateReference(index, 'publication', e.target.value)} />
+                    </label>
+                    <label className="admin-form-field">
+                      <span>URL</span>
+                      <input type="url" value={ref.url} onChange={(e) => updateReference(index, 'url', e.target.value)} />
+                    </label>
+                    <label className="admin-form-field">
+                      <span>DOI</span>
+                      <input value={ref.doi} onChange={(e) => updateReference(index, 'doi', e.target.value)} />
+                    </label>
                   </div>
                 </div>
               ))}

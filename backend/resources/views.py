@@ -11,6 +11,9 @@ from .serializers import (
     AdminResourceCreateSerializer,
 )
 
+from administration.audit import log_admin_action
+
+
 class ResourceListView(generics.ListAPIView):
     """Student-facing list — published resources only."""
     serializer_class = ResourceSerializer
@@ -48,13 +51,15 @@ class AdminResourceCreateView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         if self.request.data.get("save_as") == "draft":
-            serializer.save(status=Resource.Status.DRAFT, created_by=self.request.user)
+            resource = serializer.save(status=Resource.Status.DRAFT, created_by=self.request.user)
+            log_admin_action(self.request, "resource_created_draft", "resource", resource.pk)
             return
-        serializer.save(
+        resource = serializer.save(
             status=Resource.Status.PUBLISHED,
             created_by=self.request.user,
             published_at=timezone.now(),
         )
+        log_admin_action(self.request, "resource_created_published", "resource", resource.pk)
 
 class AdminResourceDetailView(generics.RetrieveUpdateDestroyAPIView):
     """
@@ -64,6 +69,16 @@ class AdminResourceDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Resource.objects.all()
     serializer_class = AdminResourceCreateSerializer
     permission_classes = [IsUniversityAdmin]
+
+    def perform_update(self, serializer):
+        resource = serializer.save()
+        log_admin_action(self.request, "resource_updated", "resource", resource.pk)
+
+    def perform_destroy(self, instance):
+        pk = instance.pk
+        instance.delete()
+        log_admin_action(self.request, "resource_deleted", "resource", pk)
+
 
 class AdminResourceUnpublishView(generics.GenericAPIView):
     """Admin-facing unpublish — moves a published resource back to DRAFT so students stop seeing it."""
@@ -77,6 +92,7 @@ class AdminResourceUnpublishView(generics.GenericAPIView):
             return Response({"detail": "Only published resources can be unpublished."}, status=http_status.HTTP_400_BAD_REQUEST)
         resource.status = Resource.Status.DRAFT
         resource.save(update_fields=["status"])
+        log_admin_action(request, "resource_unpublished", "resource", resource.pk)
         return Response(AdminResourceCreateSerializer(resource, context={"request": request}).data)
 
 
@@ -98,6 +114,7 @@ class AdminResourcePublishView(generics.GenericAPIView):
         resource.status = Resource.Status.PUBLISHED
         resource.published_at = timezone.now()
         resource.save(update_fields=["status", "published_at"])
+        log_admin_action(request, "resource_published", "resource", resource.pk)
 
         return Response(
             AdminResourceCreateSerializer(resource, context={"request": request}).data,

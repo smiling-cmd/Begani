@@ -119,7 +119,7 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--terra);
+  outline: 3px solid var(--focus-ring, var(--terra));
   outline-offset: 3px;
 }
 
@@ -293,7 +293,6 @@ input:focus,
 textarea:focus,
 select:focus,
 .search-field:focus-within {
-  outline: none;
   border-color: var(--green);
   box-shadow: var(--ring);
 }

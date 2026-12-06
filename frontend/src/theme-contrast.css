@@ -19,6 +19,7 @@
   --terracotta-text: #9a4631;   /* terracotta as text on pale backgrounds   (5.4 on pink) */
   --terracotta-solid: #a94f38;  /* terracotta behind white text             (5.4)         */
   --eyebrow-ink: #0b6a5d;       /* small teal labels on pale pills          (5.4)         */
+  --focus-ring: #8f3d2c;
   --on-brand-green: #ffffff;    /* text on a --brand-green button                         */
   --brand-green: #14452f;       /* was only defined for night mode, so light-mode buttons using it had no background */
 }
@@ -27,8 +28,23 @@
   --terracotta-text: #f2a891;
   --terracotta-solid: #b4563e;
   --eyebrow-ink: #6fe3d0;
+  --focus-ring: #ffd0bd;
   --on-brand-green: #171d19;    /* --brand-green is bright teal at night: use dark text */
 }
+
+:root :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+:root :is(.auth-field, .begani-input-wrapper, .rx-search, .fs-search, .ax-search, .chat-search, .tua-composer, .chat-composer):has(:focus-visible) {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+:root .auth-field:has(:focus-visible) { outline-color: #8f3d2c; }
+:root .begani-input-wrapper:has(:focus-visible) { outline-color: #20c9b3; }
+:root .ap-full :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: #fff; }
 
 /* ---- Small labels: bigger and darker (light) / brighter (night) ---------- */
 :root .eyebrow { color: var(--eyebrow-ink); font-size: 11.5px; }

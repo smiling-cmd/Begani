@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from django.apps import apps
 from django.db import connection
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import StudentProfile, User
 from config.encrypted import EncryptedTextField, transform_column

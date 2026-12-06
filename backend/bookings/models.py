@@ -77,6 +77,8 @@ class Booking(models.Model):
                 from payments.services import queue_payout_for_booking
                 queue_payout_for_booking(self.pk)
 
+            self.notify_status_change(to_status)
+
             if to_status in {
                 "declined",
                 "expired",
@@ -86,6 +88,29 @@ class Booking(models.Model):
                 "therapist_no_show",
             }:
                 self.release_slot()
+
+    def _when(self):
+        local = timezone.localtime(self.starts_at)
+        return local.strftime("%a %d %b at %H:%M")
+
+    def notify_status_change(self, to_status):
+        """Tell the other person about a booking change (in the app and by email)."""
+        from notifications.models import Notification
+
+        when = self._when()
+        student_user = self.student.user
+        therapist_user = self.therapist.user
+        messages = {
+            "confirmed": (student_user, "booking_confirmed", f"Your session on {when} is confirmed."),
+            "declined": (student_user, "booking_declined", f"Your session request for {when} was declined. Please pick another time."),
+            "expired": (student_user, "booking_expired", f"Your session request for {when} was not answered in time and has expired."),
+            "cancelled_by_therapist": (student_user, "booking_cancelled", f"Your session on {when} was cancelled by the counsellor."),
+            "cancelled_by_student": (therapist_user, "booking_cancelled", f"A student cancelled the session on {when}."),
+        }
+        item = messages.get(to_status)
+        if item:
+            user, kind, body = item
+            Notification.objects.create(user=user, type=kind, body=body)
 
     def release_slot(self):
         """Make the booking's time available again after a non-completed outcome."""

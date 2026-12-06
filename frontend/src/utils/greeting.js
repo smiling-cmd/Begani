@@ -3,15 +3,15 @@ export function getGreeting(role = 'student') {
 
     let greeting;
     if (hour >= 4 && hour < 7) {
-        greeting = 'Good early morning';
+        greeting = 'You are up early';
     } else if (hour >= 7 && hour < 12) {
-        greeting = 'Good morning';
+        greeting = 'Top of the morning ';
     } else if (hour >= 12 && hour < 16) {
         greeting = 'Good afternoon';
     } else if (hour >= 16 && hour < 24) {
         greeting = 'Good evening';
     } else {
-        greeting = 'Late night, take care';
+        greeting = 'Burning midnight oil?, take care';
     }
 
     const isLateNight = hour < 4;
