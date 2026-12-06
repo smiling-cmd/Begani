@@ -18,3 +18,7 @@ build/
 # OS / Editor
 .DS_Store
 .vscode/
+# Local data dumps (contain user data)
+data.json
+backend/data.json
+staticfiles/
