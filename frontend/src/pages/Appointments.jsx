@@ -6,6 +6,7 @@ import PayWithMpesaDialog from '../components/PayWithMpesaDialog';
 import Sidebar from '../components/Sidebar';
 import { AuthContext } from '../context/AuthContext';
 import './Appointments.css';
+import FocusScope from '../components/FocusScope';
 
 const TIME_ZONE = 'Africa/Nairobi';
 const FORMATS = { online: ['Online', Video], in_person: ['In person', MapPin], both: ['Online or in person', Video] };
@@ -333,36 +334,40 @@ export default function Appointments() {
         />
       )}
       {reporting && (
-        <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyId) setReporting(null); }}>
-          <section className="dialog-card ap-dialog" role="dialog" aria-modal="true" aria-labelledby="ap-report-title">
-            <button type="button" className="icon-button dialog-close" onClick={() => setReporting(null)} aria-label="Close"><X size={20} /></button>
-            <h2 id="ap-report-title">Counsellor didn’t show up?</h2>
-            <p>{fullDate(reporting.starts_at)} at {fmt(reporting.starts_at, { hour: 'numeric', minute: '2-digit' })} with {reporting.therapist_name}. {reporting.payment_status === 'paid' ? 'You’ll get your full refund, and' : 'We’ll mark it as missed, and'} an admin will review what happened. You have 24 hours from the start time to report.</p>
-            <label className="ap-report-field">
-              <span>Anything we should know? (optional)</span>
-              <textarea value={reportNote} onChange={(event) => setReportNote(event.target.value)} maxLength={1000} rows={3} />
-            </label>
-            <div className="ap-dialog-actions">
-              <button type="button" className="button button-secondary" onClick={() => setReporting(null)} disabled={Boolean(busyId)}>Not now</button>
-              <button type="button" className="button" disabled={Boolean(busyId)} onClick={reportNoShow}>{busyId ? 'Sending…' : 'Send report'}</button>
-            </div>
-          </section>
-        </div>
+        <FocusScope>
+          <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busyId) setReporting(null); }}>
+            <section className="dialog-card ap-dialog" role="dialog" aria-modal="true" aria-labelledby="ap-report-title">
+              <button type="button" className="icon-button dialog-close" onClick={() => setReporting(null)} aria-label="Close"><X size={20} /></button>
+              <h2 id="ap-report-title">Counsellor didn’t show up?</h2>
+              <p>{fullDate(reporting.starts_at)} at {fmt(reporting.starts_at, { hour: 'numeric', minute: '2-digit' })} with {reporting.therapist_name}. {reporting.payment_status === 'paid' ? 'You’ll get your full refund, and' : 'We’ll mark it as missed, and'} an admin will review what happened. You have 24 hours from the start time to report.</p>
+              <label className="ap-report-field">
+                <span>Anything we should know? (optional)</span>
+                <textarea value={reportNote} onChange={(event) => setReportNote(event.target.value)} maxLength={1000} rows={3} />
+              </label>
+              <div className="ap-dialog-actions">
+                <button type="button" className="button button-secondary" onClick={() => setReporting(null)} disabled={Boolean(busyId)}>Not now</button>
+                <button type="button" className="button" disabled={Boolean(busyId)} onClick={reportNoShow}>{busyId ? 'Sending…' : 'Send report'}</button>
+              </div>
+            </section>
+          </div>
+        </FocusScope>
       )}
       {confirming && (
-        <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirming(null); }}>
-          <section className="dialog-card ap-dialog" role="dialog" aria-modal="true" aria-labelledby="ap-cancel-title">
-            <button type="button" className="icon-button dialog-close" onClick={() => setConfirming(null)} aria-label="Close"><X size={20} /></button>
-            <h2 id="ap-cancel-title">{confirming.status === 'requested' ? 'Cancel this request?' : 'Cancel this appointment?'}</h2>
-            <p>{fullDate(confirming.starts_at)} at {fmt(confirming.starts_at, { hour: 'numeric', minute: '2-digit' })} with {confirming.therapist_name}. The time will go back to being available for others, and you can always book again.</p>
-            {confirming.terms === 'refund' && <p className="ap-hint">You’re cancelling more than 24 hours ahead, so you’ll get a full refund.</p>}
-            {confirming.terms === 'late' && <p className="ap-hint">This is less than 24 hours away, so cancelling now means no refund, and your counsellor is still paid for the time.</p>}
-            <div className="ap-dialog-actions">
-              <button type="button" className="button button-secondary" onClick={() => setConfirming(null)}>Keep it</button>
-              <button type="button" className="button ap-danger" disabled={Boolean(busyId)} onClick={cancel}>{busyId ? 'Cancelling…' : 'Yes, cancel'}</button>
-            </div>
-          </section>
-        </div>
+        <FocusScope>
+          <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirming(null); }}>
+            <section className="dialog-card ap-dialog" role="dialog" aria-modal="true" aria-labelledby="ap-cancel-title">
+              <button type="button" className="icon-button dialog-close" onClick={() => setConfirming(null)} aria-label="Close"><X size={20} /></button>
+              <h2 id="ap-cancel-title">{confirming.status === 'requested' ? 'Cancel this request?' : 'Cancel this appointment?'}</h2>
+              <p>{fullDate(confirming.starts_at)} at {fmt(confirming.starts_at, { hour: 'numeric', minute: '2-digit' })} with {confirming.therapist_name}. The time will go back to being available for others, and you can always book again.</p>
+              {confirming.terms === 'refund' && <p className="ap-hint">You’re cancelling more than 24 hours ahead, so you’ll get a full refund.</p>}
+              {confirming.terms === 'late' && <p className="ap-hint">This is less than 24 hours away, so cancelling now means no refund, and your counsellor is still paid for the time.</p>}
+              <div className="ap-dialog-actions">
+                <button type="button" className="button button-secondary" onClick={() => setConfirming(null)}>Keep it</button>
+                <button type="button" className="button ap-danger" disabled={Boolean(busyId)} onClick={cancel}>{busyId ? 'Cancelling…' : 'Yes, cancel'}</button>
+              </div>
+            </section>
+          </div>
+        </FocusScope>
       )}
     </div>
   );

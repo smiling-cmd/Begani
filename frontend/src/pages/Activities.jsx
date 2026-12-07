@@ -9,6 +9,7 @@ import Sidebar from '../components/Sidebar';
 import { AuthContext } from '../context/AuthContext';
 import activitiesPhoto from '../assets/activities.jpeg';
 import './Activities.css';
+import FocusScope from '../components/FocusScope';
 
 const TYPES = {
   hiking: { label: 'Hiking', icon: Mountain },
@@ -364,28 +365,30 @@ export default function Activities() {
       </main>
 
       {selected && (
-        <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
-          <section className="dialog-card ax-dialog" role="dialog" aria-modal="true" aria-labelledby="activity-dialog-title">
-            <button type="button" className="icon-button dialog-close" onClick={() => setSelected(null)} aria-label="Close activity details"><X size={20} /></button>
-            {renderArt(selected)}
-            <span className="ax-kind ax-kind-dialog">{typeInfo(selected.type).label}</span>
-            <h2 id="activity-dialog-title">{selected.title}</h2>
-            <p>{selected.description || 'Details will be shared by the organiser.'}</p>
-            <ul className="ax-facts ax-facts-dialog">
-              <li><CalendarDays size={16} />{fullDate(selected.starts_at)}</li>
-              <li><MapPin size={16} />{selected.location_text}</li>
-              <li><Clock3 size={16} />{durationLabel(selected.duration_minutes)}</li>
-              <li><Users size={16} />{spotsText(selected)}</li>
-              <li><Sparkles size={16} />{selected.fee_kes ? `KES ${selected.fee_kes.toLocaleString()} per person` : 'Free to join'}</li>
-            </ul>
-            <p className="dialog-note">
-              {selected.fee_kes > 0 && !activeRegistration(selected.id) ? 'We hold your place while you pay with M-Pesa. It’s released if payment isn’t completed.'
-                : activeRegistration(selected.id) ? 'Your place is saved. You can release it any time before it starts.'
-                  : 'Joining saves your place. You can cancel before it starts.'}
-            </p>
-            {renderAction(selected, true)}
-          </section>
-        </div>
+        <FocusScope>
+          <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
+            <section className="dialog-card ax-dialog" role="dialog" aria-modal="true" aria-labelledby="activity-dialog-title">
+              <button type="button" className="icon-button dialog-close" onClick={() => setSelected(null)} aria-label="Close activity details"><X size={20} /></button>
+              {renderArt(selected)}
+              <span className="ax-kind ax-kind-dialog">{typeInfo(selected.type).label}</span>
+              <h2 id="activity-dialog-title">{selected.title}</h2>
+              <p>{selected.description || 'Details will be shared by the organiser.'}</p>
+              <ul className="ax-facts ax-facts-dialog">
+                <li><CalendarDays size={16} />{fullDate(selected.starts_at)}</li>
+                <li><MapPin size={16} />{selected.location_text}</li>
+                <li><Clock3 size={16} />{durationLabel(selected.duration_minutes)}</li>
+                <li><Users size={16} />{spotsText(selected)}</li>
+                <li><Sparkles size={16} />{selected.fee_kes ? `KES ${selected.fee_kes.toLocaleString()} per person` : 'Free to join'}</li>
+              </ul>
+              <p className="dialog-note">
+                {selected.fee_kes > 0 && !activeRegistration(selected.id) ? 'We hold your place while you pay with M-Pesa. It’s released if payment isn’t completed.'
+                  : activeRegistration(selected.id) ? 'Your place is saved. You can release it any time before it starts.'
+                    : 'Joining saves your place. You can cancel before it starts.'}
+              </p>
+              {renderAction(selected, true)}
+            </section>
+          </div>
+        </FocusScope>
       )}
       {paying && (
         <PayWithMpesaDialog

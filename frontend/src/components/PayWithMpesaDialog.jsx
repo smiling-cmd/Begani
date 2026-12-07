@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Smartphone, X } from 'lucide-react';
 import api from '../api';
 import './PayWithMpesaDialog.css';
+import FocusScope from './FocusScope';
 
 const WAIT_SECONDS = 180;
 const POLL_MS = 3000;
@@ -83,61 +84,63 @@ export default function PayWithMpesaDialog({ title, amount, startUrl, onClose, o
   const ss = String(secondsLeft % 60).padStart(2, '0');
 
   return (
-    <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && phase !== 'starting') onClose(); }}>
-      <section className="dialog-card pay-dialog" role="dialog" aria-modal="true" aria-labelledby="pay-title">
-        <button type="button" className="icon-button dialog-close" onClick={onClose} aria-label="Close"><X size={20} /></button>
-
-        {(phase === 'form' || phase === 'starting') && (
-          <form onSubmit={submit}>
-            <span className="pay-icon"><Smartphone size={22} /></span>
-            <h2 id="pay-title">Pay with M-Pesa</h2>
-            <p className="pay-sub">{title}</p>
-            <p className="pay-amount">KES {Number(amount).toLocaleString()}</p>
-            <label className="pay-label" htmlFor="pay-phone">M-Pesa phone number</label>
-            <input
-              id="pay-phone" className="pay-input" type="tel" inputMode="tel" autoComplete="tel"
-              placeholder="0712 345 678" value={phone} onChange={(event) => setPhone(event.target.value)} required autoFocus
-            />
-            {error && <p className="pay-error" role="alert">{error}</p>}
-            <p className="pay-note">We’ll send a prompt to your phone. Enter your M-Pesa PIN there to finish. We never see your PIN.</p>
-            <button type="submit" className="button pay-submit" disabled={phase === 'starting' || !phone.trim()}>
-              {phase === 'starting' ? 'Sending prompt…' : `Pay KES ${Number(amount).toLocaleString()}`}
-            </button>
-          </form>
-        )}
-
-        {phase === 'waiting' && (
-          <div className="pay-state" aria-live="polite">
-            <span className="pay-icon is-pulse"><Smartphone size={22} /></span>
-            <h2 id="pay-title">Check your phone</h2>
-            <p>We’ve sent an M-Pesa prompt for <strong>KES {Number(amount).toLocaleString()}</strong>. Enter your PIN to approve.</p>
-            <p className="pay-timer">{mm}:{ss} left</p>
-            <p className="pay-note">You can close this window. We’ll confirm your payment once it’s approved.</p>
-          </div>
-        )}
-
-        {phase === 'success' && (
-          <div className="pay-state" aria-live="polite">
-            <span className="pay-icon is-ok"><CheckCircle2 size={24} /></span>
-            <h2 id="pay-title">Payment received</h2>
-            <p>Thank you. {title} is all set.</p>
-            <button type="button" className="button pay-submit" onClick={onClose}>Done</button>
-          </div>
-        )}
-
-        {(phase === 'failed' || phase === 'timeout') && (
-          <div className="pay-state" aria-live="polite">
-            <h2 id="pay-title">{phase === 'timeout' ? 'We didn’t get a response' : 'Payment didn’t go through'}</h2>
-            <p>{phase === 'timeout'
-              ? 'The prompt may have expired or been missed. You haven’t been charged unless you entered your PIN.'
-              : error}</p>
-            <div className="pay-actions">
-              <button type="button" className="button" onClick={() => { setError(''); setPhase('form'); }}>Try again</button>
-              <button type="button" className="text-button" onClick={onClose}>Not now</button>
+    <FocusScope>
+      <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && phase !== 'starting') onClose(); }}>
+        <section className="dialog-card pay-dialog" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+          <button type="button" className="icon-button dialog-close" onClick={onClose} aria-label="Close"><X size={20} /></button>
+  
+          {(phase === 'form' || phase === 'starting') && (
+            <form onSubmit={submit}>
+              <span className="pay-icon"><Smartphone size={22} /></span>
+              <h2 id="pay-title">Pay with M-Pesa</h2>
+              <p className="pay-sub">{title}</p>
+              <p className="pay-amount">KES {Number(amount).toLocaleString()}</p>
+              <label className="pay-label" htmlFor="pay-phone">M-Pesa phone number</label>
+              <input
+                id="pay-phone" className="pay-input" type="tel" inputMode="tel" autoComplete="tel"
+                placeholder="0712 345 678" value={phone} onChange={(event) => setPhone(event.target.value)} required autoFocus
+              />
+              {error && <p className="pay-error" role="alert">{error}</p>}
+              <p className="pay-note">We’ll send a prompt to your phone. Enter your M-Pesa PIN there to finish. We never see your PIN.</p>
+              <button type="submit" className="button pay-submit" disabled={phase === 'starting' || !phone.trim()}>
+                {phase === 'starting' ? 'Sending prompt…' : `Pay KES ${Number(amount).toLocaleString()}`}
+              </button>
+            </form>
+          )}
+  
+          {phase === 'waiting' && (
+            <div className="pay-state" aria-live="polite">
+              <span className="pay-icon is-pulse"><Smartphone size={22} /></span>
+              <h2 id="pay-title">Check your phone</h2>
+              <p>We’ve sent an M-Pesa prompt for <strong>KES {Number(amount).toLocaleString()}</strong>. Enter your PIN to approve.</p>
+              <p className="pay-timer">{mm}:{ss} left</p>
+              <p className="pay-note">You can close this window. We’ll confirm your payment once it’s approved.</p>
             </div>
-          </div>
-        )}
-      </section>
-    </div>
+          )}
+  
+          {phase === 'success' && (
+            <div className="pay-state" aria-live="polite">
+              <span className="pay-icon is-ok"><CheckCircle2 size={24} /></span>
+              <h2 id="pay-title">Payment received</h2>
+              <p>Thank you. {title} is all set.</p>
+              <button type="button" className="button pay-submit" onClick={onClose}>Done</button>
+            </div>
+          )}
+  
+          {(phase === 'failed' || phase === 'timeout') && (
+            <div className="pay-state" aria-live="polite">
+              <h2 id="pay-title">{phase === 'timeout' ? 'We didn’t get a response' : 'Payment didn’t go through'}</h2>
+              <p>{phase === 'timeout'
+                ? 'The prompt may have expired or been missed. You haven’t been charged unless you entered your PIN.'
+                : error}</p>
+              <div className="pay-actions">
+                <button type="button" className="button" onClick={() => { setError(''); setPhase('form'); }}>Try again</button>
+                <button type="button" className="text-button" onClick={onClose}>Not now</button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </FocusScope>
   );
 }

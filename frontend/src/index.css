@@ -18,3 +18,8 @@
 .app-error h1 { margin: 0; font-family: var(--font-heading); font-weight: 400; color: var(--heading); }
 .app-error p { margin: 0; color: var(--muted); line-height: 1.6; }
 .app-error-home { color: var(--muted); font-size: 14px; }
+
+/* Accessibility: skip link and focus target for the main area */
+.skip-link { position: fixed; left: 12px; top: -64px; z-index: 10000; padding: 10px 16px; border-radius: 10px; background: #143626; color: #fff; font-weight: 600; text-decoration: none; transition: top .15s ease; }
+.skip-link:focus { top: 12px; outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px #143626; }
+main:focus { outline: none; }

@@ -47,6 +47,7 @@
 .wb-tile-text small { color: var(--muted); font-size: .8rem; line-height: 1.35; }
 .wb-tile-arrow { position: absolute; top: 14px; right: 12px; color: var(--tile-fg); opacity: .7; transition: opacity .15s ease; }
 .wb-tile.is-active .wb-tile-arrow { opacity: 1; }
+.wb-tile.is-active .wb-tile-text small { color: var(--heading); }
 .wb-tone-green { --tile-bg: #e3efe3; --tile-fg: #2f6b4f; }
 .wb-tone-sage  { --tile-bg: #eaf0dc; --tile-fg: #5b6f2f; }
 .wb-tone-amber { --tile-bg: #fbeed2; --tile-fg: #94661a; }

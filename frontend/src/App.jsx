@@ -39,6 +39,7 @@ const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 import { PageSkeleton } from './components/Skeleton';
 import ErrorBoundary from './components/ErrorBoundary';
+import RouteFocus from './components/RouteFocus';
 
 
 const homeFor = (role) => (role === 'admin' ? '/admin-dashboard' : role === 'therapist' ? '/therapist-dashboard' : '/home');
@@ -60,6 +61,7 @@ function App() {
       <AuthProvider>
         <Router>
           <PlayerProvider>
+          <RouteFocus />
           <ErrorBoundary>
           <Suspense fallback={<PageSkeleton />}>
           <Routes>
