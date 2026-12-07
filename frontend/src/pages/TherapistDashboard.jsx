@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import Sidebar from '../components/Sidebar';
 import api from '../api';
-import { CalendarCheck, CalendarDays, CalendarPlus, Clock3, MessageCircle } from 'lucide-react';
+import { CalendarCheck, CalendarDays, CalendarPlus, Clock3, MessageCircle, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getGreeting } from '../utils/greeting';
 import './TherapistDashboard.css';
@@ -22,6 +22,10 @@ function formatCountdown(value, now) {
   const seconds = Math.floor((milliseconds % 60000) / 1000);
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
+
+const minimumSlotDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+  .toISOString()
+  .slice(0, 10);
 
 export default function TherapistDashboard() {
   const { token, user } = useContext(AuthContext);
@@ -120,11 +124,9 @@ export default function TherapistDashboard() {
     setAddingSlot(true);
     setNotice({ type: '', text: '' });
     const start = new Date(`${slotDate}T${slotTime}`);
-    const end = new Date(start.getTime() + 60 * 60 * 1000);
     try {
       await api.post('/api/counsellors/availability/create/', {
         starts_at: start.toISOString(),
-        ends_at: end.toISOString(),
       });
       setSlotDate('');
       setSlotTime('');
@@ -136,6 +138,19 @@ export default function TherapistDashboard() {
       setNotice({ type: 'error', text: message });
     } finally {
       setAddingSlot(false);
+    }
+  };
+
+  const handleRemoveSlot = async (slotId) => {
+    try {
+      await api.delete(`/api/counsellors/availability/${slotId}/`);
+      setNotice({ type: 'success', text: 'Availability slot removed.' });
+      await fetchDashboard();
+    } catch (error) {
+      setNotice({
+        type: 'error',
+        text: error.response?.data?.error || 'Could not remove this slot.',
+      });
     }
   };
 
@@ -204,10 +219,10 @@ export default function TherapistDashboard() {
         <div className="therapist-dashboard-grid">
           <section className="panel therapist-dashboard-card">
             <h2 className="therapist-dashboard-section-title"><CalendarPlus size={20} /> Add availability</h2>
-            <p className="muted-copy therapist-dashboard-intro">Create a one hour slot for students to book.</p>
+            <p className="muted-copy therapist-dashboard-intro">Create a slot using your configured session length.</p>
             <form onSubmit={handleAddSlot} style={{ display: 'grid', gap: '1rem' }}>
               <label style={labelStyle}>Date
-                <input type="date" value={slotDate} onChange={(event) => setSlotDate(event.target.value)} required style={inputStyle} />
+                <input type="date" min={minimumSlotDate} value={slotDate} onChange={(event) => setSlotDate(event.target.value)} required style={inputStyle} />
               </label>
               <label style={labelStyle}>Start time
                 <input type="time" value={slotTime} onChange={(event) => setSlotTime(event.target.value)} required style={inputStyle} />
@@ -220,6 +235,17 @@ export default function TherapistDashboard() {
                 <div style={{ display: 'grid', gap: '0.6rem', maxHeight: 260, overflowY: 'auto' }}>
                   {slots.map((slot) => <div key={slot.id} className="therapist-availability-slot">
                     <Clock3 size={16} /> <span>{new Date(slot.starts_at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><strong style={{ marginLeft: 'auto', textTransform: 'capitalize' }}>{slot.status}</strong>
+                    {slot.status === 'open' && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSlot(slot.id)}
+                        aria-label="Remove availability slot"
+                        title="Remove slot"
+                        style={{ ...buttonStyle, display: 'inline-flex', alignItems: 'center', padding: '0.45rem', background: 'transparent', color: 'var(--terra, #a44)' }}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
                   </div>)}
                 </div>
               )}

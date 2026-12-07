@@ -70,6 +70,22 @@ class TherapistAvailabilityView(APIView):
         slot = serializer.save(therapist=therapist)
         return Response(AvailabilitySlotSerializer(slot).data, status=status.HTTP_201_CREATED)
 
+    def delete(self, request, pk=None):
+        therapist = self.get_therapist(request)
+        if not therapist:
+            return Response({'error': 'Only therapists can remove availability.'}, status=status.HTTP_403_FORBIDDEN)
+        if not pk:
+            return Response({'error': 'Slot id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        slot = get_object_or_404(AvailabilitySlot, id=pk, therapist=therapist)
+        if slot.status == AvailabilitySlot.Status.BOOKED:
+            return Response(
+                {'error': 'A booked slot cannot be removed.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        slot.status = AvailabilitySlot.Status.REMOVED
+        slot.save(update_fields=['status'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class AdminTherapistListView(generics.ListAPIView):
     serializer_class = AdminTherapistSerializer

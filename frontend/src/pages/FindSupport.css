@@ -69,3 +69,4 @@
   .fs-hero::before { background: linear-gradient(0deg, rgba(10, 38, 29, .93) 25%, rgba(10, 38, 29, .35) 100%); }
   .fs-steps { grid-template-columns: minmax(0, 1fr); }
 }
+.fs-filters + .fs-filters { margin-top: -14px; }

@@ -91,18 +91,8 @@ class RefundAdmin(admin.ModelAdmin):
 
     @admin.action(description="Mark selected refunds as refunded (after sending the money back)")
     def mark_refunded(self, request, queryset):
-        done = 0
-        with transaction.atomic():
-            for refund in queryset.select_for_update().filter(status=Refund.Status.PENDING):
-                refund.status = Refund.Status.SUCCEEDED
-                refund.completed_at = timezone.now()
-                refund.save(update_fields=("status", "completed_at"))
-                LedgerEntry.objects.create(
-                    booking=refund.booking, registration=refund.registration,
-                    type=LedgerEntry.Type.REFUND_OUT, amount=refund.amount,
-                )
-                done += 1
-        self.message_user(request, f"{done} refund(s) marked as refunded.", messages.SUCCESS)
+        # Prefer the admin portal page: it records the M-Pesa code and notifies the student.
+        self.message_user(request, "Please use the Payments page in the admin portal so the M-Pesa code is recorded.", messages.WARNING)
 
 
 @admin.register(LedgerEntry)

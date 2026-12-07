@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import date, timedelta
+from django.utils import timezone
 
 from rest_framework.test import APITestCase
 
 from accounts.models import User
-from .models import TherapistProfile, TherapistVerification
+from .models import AvailabilitySlot, TherapistProfile, TherapistVerification
 
 
 class AdminTherapistAPITests(APITestCase):
@@ -104,7 +105,61 @@ class AdminTherapistAPITests(APITestCase):
             {'action': 'reject'},
             format='json',
         )
-
         self.assertEqual(reject_response.status_code, 200)
         self.therapist.refresh_from_db()
         self.assertEqual(self.therapist.status, TherapistProfile.Status.SUSPENDED)
+
+
+class TherapistAvailabilityAPITests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='availability@example.com',
+            password='test-password',
+            role=User.Role.THERAPIST,
+            is_active=True,
+        )
+        self.therapist = TherapistProfile.objects.create(
+            user=self.user,
+            type=TherapistProfile.Type.PRIVATE,
+            category=TherapistProfile.Category.COUNSELLOR,
+            display_name='Available therapist',
+            format=TherapistProfile.Format.ONLINE,
+            session_length_minutes=50,
+            status=TherapistProfile.Status.APPROVED,
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_can_create_slot_using_configured_session_length(self):
+        starts_at = timezone.now() + timedelta(days=1)
+        response = self.client.post(
+            '/api/counsellors/availability/create/',
+            {'starts_at': starts_at.isoformat()},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 201)
+        slot = AvailabilitySlot.objects.get(id=response.data['id'])
+        self.assertEqual(slot.ends_at - slot.starts_at, timedelta(minutes=50))
+
+    def test_can_remove_open_slot_but_not_booked_slot(self):
+        starts_at = timezone.now() + timedelta(days=2)
+        slot = AvailabilitySlot.objects.create(
+            therapist=self.therapist,
+            starts_at=starts_at,
+            ends_at=starts_at + timedelta(minutes=50),
+            status=AvailabilitySlot.Status.OPEN,
+        )
+
+        remove_response = self.client.delete(
+            f'/api/counsellors/availability/{slot.id}/'
+        )
+        self.assertEqual(remove_response.status_code, 204)
+        slot.refresh_from_db()
+        self.assertEqual(slot.status, AvailabilitySlot.Status.REMOVED)
+
+        slot.status = AvailabilitySlot.Status.BOOKED
+        slot.save(update_fields=['status'])
+        remove_booked_response = self.client.delete(
+            f'/api/counsellors/availability/{slot.id}/'
+        )
+        self.assertEqual(remove_booked_response.status_code, 409)

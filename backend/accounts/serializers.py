@@ -60,16 +60,21 @@ class UserProfileSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(max_length=150, required=False, allow_blank=False)
     photo = serializers.SerializerMethodField()
     therapist_type = serializers.SerializerMethodField()
+    has_earnings = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ('id', 'email', 'role', 'phone', 'full_name', 'alias', 'class_group', 'photo', 'therapist_type')
-        read_only_fields = ('id', 'email', 'role', 'therapist_type')
+        fields = ('id', 'email', 'role', 'phone', 'full_name', 'alias', 'class_group', 'photo', 'therapist_type', 'has_earnings')
+        read_only_fields = ('id', 'email', 'role', 'therapist_type', 'has_earnings')
 
     def get_therapist_type(self, instance):
         # 'school_counsellor' (free sessions) or 'private'; None for students and admins.
         profile = getattr(instance, 'therapist_profile', None)
         return profile.type if profile else None
+
+    def get_has_earnings(self, instance):
+        profile = getattr(instance, 'therapist_profile', None)
+        return bool(profile and profile.type != profile.Type.SCHOOL)
 
     def get_photo(self, instance):
         profile = StudentProfile.objects.filter(user=instance).only('photo').first()

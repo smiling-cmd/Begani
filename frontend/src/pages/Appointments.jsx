@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarCheck, CalendarPlus, Clock3, Hourglass, MapPin, MessageCircle, Smartphone, Video, X } from 'lucide-react';
 import api from '../api';
 import PayWithMpesaDialog from '../components/PayWithMpesaDialog';
@@ -85,23 +85,29 @@ export default function Appointments() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
-  const [tab, setTab] = useState('upcoming');
+  const location = useLocation();
+  const [tab, setTab] = useState(location.state?.tab || 'upcoming');
   const [now] = useState(() => Date.now());
   const [confirming, setConfirming] = useState(null);
   const [paying, setPaying] = useState(null);
   const [busyId, setBusyId] = useState('');
-  const [notice, setNotice] = useState({ type: '', text: '' });
+  const [notice, setNotice] = useState(location.state?.notice || { type: '', text: '' });
   const [reporting, setReporting] = useState(null);
   const [reportNote, setReportNote] = useState('');
 
   useEffect(() => {
     if (!token) return undefined;
     let active = true;
-    api.get('/api/bookings/appointments/')
+    const load = (first) => api.get('/api/bookings/appointments/')
       .then((response) => { if (active) setAppointments(asList(response.data)); })
-      .catch(() => { if (active) setError('We couldn’t load your appointments. Please try again.'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .catch(() => { if (active && first) setError('We couldn’t load your appointments. Please try again.'); })
+      .finally(() => { if (active && first) setLoading(false); });
+    load(true);
+    // Keep the list fresh so a counsellor's confirmation shows up without a manual refresh.
+    const refresh = () => { if (document.visibilityState === 'visible') load(false); };
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [token, retry]);
 
   useEffect(() => {

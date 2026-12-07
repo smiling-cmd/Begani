@@ -26,9 +26,13 @@ class EarningsAccessTests(APITestCase):
         user = self.make_therapist("private@example.com", TherapistProfile.Type.PRIVATE)
         self.client.force_authenticate(user=user)
         self.assertEqual(self.client.get("/api/payments/earnings/").status_code, 200)
+        profile = self.client.get("/api/auth/me/")
+        self.assertEqual(profile.data["therapist_type"], "private")
+        self.assertIs(profile.data["has_earnings"], True)
 
     def test_profile_reports_therapist_type(self):
         user = self.make_therapist("school2@example.com", TherapistProfile.Type.SCHOOL)
         self.client.force_authenticate(user=user)
         response = self.client.get("/api/auth/me/")
         self.assertEqual(response.data["therapist_type"], "school_counsellor")
+        self.assertIs(response.data["has_earnings"], False)

@@ -8,9 +8,9 @@ import { SkeletonList } from '../components/Skeleton';
 
 const FILTERS = [['pending', 'Waiting for review'], ['upheld', 'Upheld'], ['dismissed', 'Dismissed'], ['', 'All']];
 const REFUND_TEXT = {
-  pending: 'Refund sent, waiting for Paystack',
-  succeeded: 'Refund paid out',
-  failed: 'Refund failed, needs attention',
+  pending: 'Refund queued: send it from the Payments page',
+  succeeded: 'Refund sent to the student',
+  failed: 'Refund needs attention',
   not_paid: 'Student had not paid yet',
   free: 'Free session',
 };
@@ -79,7 +79,7 @@ export default function AdminNoShows() {
         <header className="page-heading">
           <div className="eyebrow"><UserX size={16} /> Session quality</div>
           <h1>Missed sessions</h1>
-          <p>Students can report a counsellor who did not show up within 24 hours. They are refunded straight away; you check what happened here.</p>
+          <p>Students can report a counsellor who did not show up within 24 hours. A refund is queued for them straight away (you send it from the Payments page); you check what happened here.</p>
         </header>
 
         <section className="panel admin-content-panel is-wide">
@@ -135,7 +135,7 @@ export default function AdminNoShows() {
           <p>
             {review.decision === 'upheld'
               ? `Confirms that ${review.report.therapist_name} missed the session. The refund stays.`
-              : 'Use this if the counsellor did attend. The refund already sent is not taken back, so follow that up separately if needed.'}
+              : 'Use this if the counsellor did attend. A refund already queued or sent is not taken back, so follow that up separately if needed.'}
           </p>
           <label className="admin-form-field">
             <span>Note (optional, only admins see it)</span>

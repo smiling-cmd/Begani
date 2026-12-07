@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from activities.models import ActivityRegistration
 from bookings.models import Booking
+from notifications.models import Notification
 
 from . import paystack
 from .models import LedgerEntry, Payment, Payout, PlatformSetting, Refund, TherapistPayoutAccount
@@ -88,6 +89,7 @@ def start_payment(*, user, phone, booking=None, registration=None):
             amount=amount,
             reference="bgn_" + uuid.uuid4().hex[:24],
             phone_masked=mask_phone(normalized),
+            phone_full=normalized,
             **flt,
         )
 
@@ -174,14 +176,65 @@ def _settle(payment):
             _create_refund(payment, "Paid after the registration was cancelled.")
 
 
+def _refund_student_user(refund):
+    owner = refund.booking or refund.registration
+    return owner.student.user if owner else None
+
+
 def _create_refund(payment, reason):
-    Refund.objects.get_or_create(
+    refund, created = Refund.objects.get_or_create(
         payment=payment,
         defaults={
             "booking": payment.booking, "registration": payment.registration,
             "amount": payment.amount, "reason": reason,
         },
     )
+    if created:
+        user = _refund_student_user(refund)
+        if user:
+            Notification.objects.create(
+                user=user,
+                type="refund_requested",
+                body=f"Your refund of KES {refund.amount:,} is on its way. The university team will send it to your M-Pesa and we'll tell you when it's done.",
+            )
+    return refund
+
+
+class RefundError(Exception):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+@transaction.atomic
+def complete_refund(refund_id, admin_user, reference, note=""):
+    """An admin has sent the money back by M-Pesa: record the receipt code, ledger entry and tell the student."""
+    refund = Refund.objects.select_for_update().select_related("payment").filter(pk=refund_id).first()
+    if refund is None:
+        raise RefundError("Refund not found.", 404)
+    if refund.status == Refund.Status.SUCCEEDED:
+        raise RefundError("This refund is already marked as sent.", 409)
+    reference = (reference or "").strip().upper()
+    if not 5 <= len(reference) <= 20 or not reference.isalnum():
+        raise RefundError("Enter the M-Pesa confirmation code from the refund you sent (letters and numbers, e.g. SGK1A2B3C4).")
+    refund.status = Refund.Status.SUCCEEDED
+    refund.completed_at = timezone.now()
+    refund.mpesa_reference = reference
+    refund.admin_note = (note or "").strip()[:255]
+    refund.handled_by = admin_user
+    refund.save(update_fields=("status", "completed_at", "mpesa_reference", "admin_note", "handled_by"))
+    LedgerEntry.objects.create(
+        booking=refund.booking, registration=refund.registration,
+        type=LedgerEntry.Type.REFUND_OUT, amount=refund.amount,
+    )
+    user = _refund_student_user(refund)
+    if user:
+        Notification.objects.create(
+            user=user,
+            type="refund_sent",
+            body=f"We've sent your refund of KES {refund.amount:,} to your M-Pesa. Reference {reference}.",
+        )
+    return refund
 
 
 def request_refund_if_paid(*, booking=None, registration=None, reason):
@@ -398,3 +451,24 @@ def queue_payout_for_booking(booking_id):
 
 def queue_sweep_for_therapist(therapist):
     transaction.on_commit(lambda: run_auto_payouts(therapist))
+
+
+@transaction.atomic
+def admin_mark_payout_paid(payout_id, reference):
+    """An admin paid the counsellor by M-Pesa: record the receipt and tell the counsellor."""
+    payout = Payout.objects.select_for_update().select_related("booking", "booking__therapist__user").filter(pk=payout_id).first()
+    if payout is None:
+        raise PayoutError("Payout not found.")
+    if payout.status == Payout.Status.PAID:
+        raise PayoutError("This payout is already marked as paid.")
+    reference = (reference or "").strip().upper()
+    if not 5 <= len(reference) <= 20 or not reference.isalnum():
+        raise PayoutError("Enter the M-Pesa confirmation code from the payment you sent (letters and numbers, e.g. SGK1A2B3C4).")
+    mark_payout_paid(payout, reference)
+    local = timezone.localtime(payout.booking.starts_at).strftime("%a %d %b")
+    Notification.objects.create(
+        user=payout.booking.therapist.user,
+        type="payout_sent",
+        body=f"You've been paid KES {payout.net_kes:,} for your session on {local}. Reference {reference}.",
+    )
+    return payout

@@ -13,6 +13,7 @@ urlpatterns = [
     path('', TherapistListView.as_view(), name='therapist-list'),
     path('availability/', TherapistAvailabilityView.as_view(), name='therapist-availability'),
     path('availability/create/', TherapistAvailabilityView.as_view(), name='create-slot'),
+    path('availability/<uuid:pk>/', TherapistAvailabilityView.as_view(), name='remove-slot'),
     path('admin/list/', AdminTherapistListView.as_view(), name='admin-therapist-list'),
     path('admin/create/', AdminTherapistCreateView.as_view(), name='admin-therapist-create'),
     path('admin/<uuid:pk>/', AdminTherapistDetailView.as_view(), name='admin-therapist-detail'),

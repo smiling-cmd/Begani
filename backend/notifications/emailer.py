@@ -22,6 +22,10 @@ SUBJECTS = {
     "booking_expired": "Your session request expired",
     "booking_cancelled": "A session was cancelled",
     "crisis_alert": "Urgent: action needed",
+    "refund_requested": "Your refund is on its way",
+    "refund_sent": "Your refund has been sent",
+    "payout_sent": "You have been paid",
+    "no_show_reported": "A session was reported as missed",
 }
 # Chat messages are emailed at most once per hour per person, so a busy chat is not a flood.
 MESSAGE_EMAIL_GAP = timedelta(hours=1)

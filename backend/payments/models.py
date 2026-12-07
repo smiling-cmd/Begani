@@ -44,6 +44,8 @@ class Payment(models.Model):
     result_description = models.CharField(max_length=255, blank=True)
     
     phone_masked = models.CharField(max_length=20, blank=True)
+    # Full number the student paid from, encrypted. Only admins who send a refund can see it.
+    phone_full = EncryptedTextField(blank=True, default="")
     initiated_at = models.DateTimeField(default=timezone.now)
     callback_received_at = models.DateTimeField(null=True, blank=True)
     raw_callback = models.JSONField(null=True, blank=True)
@@ -85,6 +87,8 @@ class Refund(models.Model):
     mpesa_reference = models.CharField(max_length=100, blank=True)
     requested_at = models.DateTimeField(default=timezone.now)
     completed_at = models.DateTimeField(null=True, blank=True)
+    handled_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="refunds_handled")
+    admin_note = models.CharField(max_length=255, blank=True)
 
     class Meta:
         constraints = [

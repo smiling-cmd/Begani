@@ -1,7 +1,7 @@
 /* Night mode: a distinct forest workspace with high-contrast paper-like surfaces. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --green: #75d2bd; --brand-green: #20c9b3; --navy: #ecf6ee;
+  --green: #75d2bd; --brand-green: #20c9b3; --on-brand-green: #171d19; --navy: #ecf6ee;
   --heading: #f2faf3; --ink: #eef6f0; --muted: #c4d5ca;
   --bg: #171c19; --card: #202723; --line: #3a473f;
   --surface-subtle: #29332d; --surface-raised: #242d28; --tint: #2d3831;

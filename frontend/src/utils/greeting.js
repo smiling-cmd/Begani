@@ -2,16 +2,18 @@ export function getGreeting(role = 'student') {
     const hour = new Date().getHours();
 
     let greeting;
-    if (hour >= 4 && hour < 7) {
-        greeting = 'You are up early';
-    } else if (hour >= 7 && hour < 12) {
-        greeting = 'Top of the morning ';
-    } else if (hour >= 12 && hour < 16) {
+    if (hour >= 5 && hour < 12) {
+        greeting = 'Good morning';
+    } else if (hour >= 12 && hour < 17) {
         greeting = 'Good afternoon';
-    } else if (hour >= 16 && hour < 24) {
+    } else if (hour >= 17 && hour < 21) {
         greeting = 'Good evening';
+    } else if (hour >= 21 && hour < 24) {
+        greeting = 'Hope your evening is going well';
+    } else if (hour >= 4 && hour < 5) {
+        greeting = 'A fresh start awaits';
     } else {
-        greeting = 'Burning midnight oil?, take care';
+        greeting = 'Welcome to the quiet hours';
     }
 
     const isLateNight = hour < 4;

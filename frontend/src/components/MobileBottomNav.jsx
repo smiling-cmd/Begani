@@ -16,6 +16,7 @@ import {
   Settings,
   Sparkles,
   X,
+  Wallet,
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import useSwipeNavigation from './useSwipeNavigation';
@@ -51,7 +52,13 @@ const NAV_BY_ROLE = {
       { label: 'Chats', icon: MessageSquare, to: '/therapist-chats', match: isChatPath, unread: true },
       { label: 'Insights', icon: BarChart, to: '/insights' },
       // School counsellor sessions are free, so they have no earnings page.
-      { label: 'Earnings', icon: DollarSign, to: '/earnings', hideFor: (user) => user?.therapist_type === 'school_counsellor' },
+      {
+        label: 'Earnings',
+        icon: DollarSign,
+        to: '/earnings',
+        hideFor: (user) => user?.has_earnings === false ||
+          (user?.has_earnings == null && user?.therapist_type === 'school_counsellor'),
+      },
     ],
     more: [{ label: 'Settings', icon: Settings, to: '/settings' }],
   },
@@ -64,6 +71,7 @@ const NAV_BY_ROLE = {
     more: [
       { label: 'Reports', icon: BarChart, to: '/admin-reports' },
       { label: 'Missed sessions', icon: Sparkles, to: '/admin-no-shows' },
+      { label: 'Payments', icon: Wallet, to: '/admin-payments' },
       { label: 'Settings', icon: Settings, to: '/settings' },
     ],
   },

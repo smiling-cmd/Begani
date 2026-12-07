@@ -7,6 +7,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import studentsPhoto from '../assets/physical .jpeg';
 import './FindSupport.css';
 
+const FORMAT_FILTERS = [
+  { id: 'any', label: 'Any format' },
+  { id: 'online', label: 'Online' },
+  { id: 'in_person', label: 'In person' },
+];
+
 const FILTERS = [
   { id: 'all', label: 'Everyone' },
   { id: 'school_counsellor', label: 'School counsellors' },
@@ -43,6 +49,7 @@ export default function FindSupport() {
   const [therapists, setTherapists] = useState([]);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [formatFilter, setFormatFilter] = useState('any');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
@@ -74,7 +81,9 @@ export default function FindSupport() {
     const text = `${therapist.display_name || ''} ${therapist.category || ''} ${therapist.title || ''} ${therapist.bio || ''} ${therapist.languages || ''} ${therapist.approach || ''}`.toLowerCase();
     const matchesText = text.includes(search.trim().toLowerCase());
     const matchesType = typeFilter === 'all' || therapist.type === typeFilter;
-    return matchesText && matchesType;
+    // "Online or in person" counsellors match both options.
+    const matchesFormat = formatFilter === 'any' || therapist.format === formatFilter || therapist.format === 'both';
+    return matchesText && matchesType && matchesFormat;
   });
 
   const handleStartChat = async (therapistId) => {
@@ -119,6 +128,16 @@ export default function FindSupport() {
             <li><span className="fs-step-icon"><ShieldCheck size={18} /></span><div><strong>Stay private</strong><span>Counsellors see your alias, not your name.</span></div></li>
           </ol>
 
+          <div className="fs-filters" role="group" aria-label="Filter by session format">
+            {FORMAT_FILTERS.map((filter) => (
+              <button key={filter.id} type="button" className={`fs-chip${formatFilter === filter.id ? ' is-on' : ''}`} aria-pressed={formatFilter === filter.id} onClick={() => setFormatFilter(filter.id)}>
+                {filter.id === 'online' && <Video size={14} aria-hidden="true" />}
+                {filter.id === 'in_person' && <MapPin size={14} aria-hidden="true" />}
+                {filter.label}
+              </button>
+            ))}
+          </div>
+
           <div className="fs-filters" role="group" aria-label="Filter counsellors">
             {FILTERS.map((filter) => (
               <button key={filter.id} type="button" className={`fs-chip${typeFilter === filter.id ? ' is-on' : ''}`} aria-pressed={typeFilter === filter.id} onClick={() => setTypeFilter(filter.id)}>
@@ -139,7 +158,7 @@ export default function FindSupport() {
           ) : filteredTherapists.length === 0 ? (
             <div className="panel support-empty-state">
               <p>{therapists.length ? 'No one matches that yet. Try another word or clear the filters.' : 'Counsellors will appear here once they have been approved.'}</p>
-              {therapists.length > 0 && <button className="button button-secondary" type="button" onClick={() => { setSearch(''); setTypeFilter('all'); }}>Clear filters</button>}
+              {therapists.length > 0 && <button className="button button-secondary" type="button" onClick={() => { setSearch(''); setTypeFilter('all'); setFormatFilter('any'); }}>Clear filters</button>}
             </div>
           ) : (
             <div className="fs-grid">

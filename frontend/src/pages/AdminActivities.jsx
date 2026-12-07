@@ -97,10 +97,12 @@ export default function AdminActivities() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [view, setView] = useState('upcoming');
   const [form, setForm] = useState(null); // { activity } | {} for new
   const [confirm, setConfirm] = useState(null); // { kind: 'cancel' | 'delete', activity }
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [confirmError, setConfirmError] = useState('');
+  const [now] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     try {
@@ -145,6 +147,11 @@ export default function AdminActivities() {
     void load();
   };
 
+  const isPast = (activity) => new Date(activity.starts_at).getTime() < now;
+  const upcoming = activities.filter((a) => !isPast(a)).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+  const past = activities.filter(isPast);
+  const shown = view === 'upcoming' ? upcoming : past;
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -157,17 +164,20 @@ export default function AdminActivities() {
 
         <section className="panel admin-content-panel is-wide">
           <div className="ap-toolbar">
-            <h2 style={{ margin: 0 }}>All activities</h2>
+            <div className="ap-filters" role="group" aria-label="Show activities">
+              <button type="button" className="ap-filter" aria-pressed={view === 'upcoming'} onClick={() => setView('upcoming')}>Upcoming ({upcoming.length})</button>
+              <button type="button" className="ap-filter" aria-pressed={view === 'past'} onClick={() => setView('past')}>Past ({past.length})</button>
+            </div>
             <button type="button" className="button ap-small" onClick={() => setForm({})}><CalendarPlus size={15} /> New activity</button>
           </div>
           {error && <p className="form-message error" role="alert">{error}</p>}
           {notice && <p className="form-message success" role="status">{notice}</p>}
 
-          {loading ? <SkeletonList label="Loading activities" rows={4} /> : activities.length === 0 ? (
-            <p className="ap-empty">No activities yet. Create the first one.</p>
+          {loading ? <SkeletonList label="Loading activities" rows={4} /> : shown.length === 0 ? (
+            <p className="ap-empty">{view === 'past' ? 'No past activities yet.' : 'No upcoming activities. Create one.'}</p>
           ) : (
             <ul className="ap-list">
-              {activities.map((activity) => (
+              {shown.map((activity) => (
                 <li className="ap-row" key={activity.id}>
                   <div className="ap-row-main">
                     <h3>{activity.title} <StatusChip status={activity.status} /></h3>
@@ -179,7 +189,7 @@ export default function AdminActivities() {
                   </div>
                   <div className="ap-row-actions">
                     <button type="button" className="button button-secondary ap-small" onClick={() => setForm({ activity })}><Pencil size={14} /> Edit</button>
-                    {activity.status === 'published' && (
+                    {activity.status === 'published' && !isPast(activity) && (
                       <button type="button" className="button button-secondary ap-small" onClick={() => { setConfirmError(''); setConfirm({ kind: 'cancel', activity }); }}>Cancel activity</button>
                     )}
                     {activity.registrations_total === 0 && (

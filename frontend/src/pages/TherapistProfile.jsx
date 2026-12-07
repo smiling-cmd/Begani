@@ -38,8 +38,9 @@ export default function TherapistProfile() {
     setBookingLoading(true);
     try {
       await api.post('/api/bookings/create/', { slot_id: slotId });
-      alert("Booking requested! The therapist will confirm shortly.");
-      navigate('/home');
+      navigate('/appointments', {
+        state: { notice: { type: 'success', text: `Request sent${therapist?.display_name ? ` to ${therapist.display_name}` : ''}. You'll see it here once they confirm, and we'll notify you.` }, tab: 'waiting' },
+      });
     } catch (err) {
       // Keep the raw API detail out of the UI; show a readable message instead.
       const detail = err.response?.data;

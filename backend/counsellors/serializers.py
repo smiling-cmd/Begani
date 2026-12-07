@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.utils import timezone
+from datetime import timedelta
 from accounts.models import User
 from .models import TherapistProfile, AvailabilitySlot, TherapistVerification
 
@@ -15,6 +16,7 @@ class TherapistProfileSerializer(serializers.ModelSerializer):
 class AvailabilitySlotSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(read_only=True)
     status = serializers.CharField(read_only=True)
+    ends_at = serializers.DateTimeField(required=False)
 
     class Meta:
         model = AvailabilitySlot
@@ -26,10 +28,15 @@ class AvailabilitySlotSerializer(serializers.ModelSerializer):
         ends_at = attrs.get('ends_at')
         if starts_at and starts_at <= timezone.now():
             raise serializers.ValidationError({'starts_at': 'Choose a future start time.'})
+        request = self.context.get('request')
+        therapist = getattr(getattr(request, 'user', None), 'therapist_profile', None)
+        if starts_at and not ends_at:
+            duration = therapist.session_length_minutes if therapist else 50
+            ends_at = starts_at + timedelta(minutes=duration)
+            attrs['ends_at'] = ends_at
         if starts_at and ends_at and ends_at <= starts_at:
             raise serializers.ValidationError({'ends_at': 'End time must be after start time.'})
 
-        request = self.context.get('request')
         therapist = getattr(getattr(request, 'user', None), 'therapist_profile', None)
         if therapist and starts_at and ends_at:
             conflicts = AvailabilitySlot.objects.filter(
