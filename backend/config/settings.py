@@ -219,16 +219,19 @@ PASSWORD_RESET_TIMEOUT = int(os.environ.get('PASSWORD_RESET_TIMEOUT', '3600'))
 # Google Sign-In: the OAuth "Web application" client ID from Google Cloud Console.
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 
-# Paystack (M-Pesa STK push). Secret key lives only in the local/production environment.
-PAYSTACK_SECRET_KEY = os.environ.get('PAYSTACK_SECRET_KEY', '')
-PAYSTACK_API_BASE = os.environ.get('PAYSTACK_API_BASE', 'https://api.paystack.co')
-
-# Instant payouts: send the therapist's share as soon as a session is marked completed.
-# Set AUTO_PAYOUTS_ENABLED=0 to go back to manual. The daily cap limits how much can leave
-# automatically in one day; anything over waits for the next sweep (or an admin).
-# An admin can also pause it from Django admin: Platform settings > key "auto_payouts_paused", value "1".
-AUTO_PAYOUTS_ENABLED = env_bool('AUTO_PAYOUTS_ENABLED', True)
-AUTO_PAYOUT_DAILY_CAP_KES = int(os.environ.get('AUTO_PAYOUT_DAILY_CAP_KES', '50000'))
+# Safaricom Daraja M-Pesa STK Push. Callback URL must be publicly reachable over HTTPS.
+MPESA_ENVIRONMENT = os.environ.get('MPESA_ENVIRONMENT', 'sandbox')
+MPESA_CONSUMER_KEY = os.environ.get('MPESA_CONSUMER_KEY', '')
+MPESA_CONSUMER_SECRET = os.environ.get('MPESA_CONSUMER_SECRET', '')
+MPESA_SHORTCODE = os.environ.get('MPESA_SHORTCODE', '')
+MPESA_PASSKEY = os.environ.get('MPESA_PASSKEY', '')
+MPESA_CALLBACK_URL = os.environ.get(
+    'MPESA_CALLBACK_URL',
+    'https://example.invalid/api/payments/daraja/callback/',
+)
+MPESA_CALLBACK_TOKEN = os.environ.get('MPESA_CALLBACK_TOKEN', '')
+MPESA_ACCOUNT_REFERENCE = os.environ.get('MPESA_ACCOUNT_REFERENCE', 'Begani')
+MPESA_TRANSACTION_DESC = os.environ.get('MPESA_TRANSACTION_DESC', 'Payment')
 
 
 REST_FRAMEWORK = {

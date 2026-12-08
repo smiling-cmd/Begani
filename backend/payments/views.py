@@ -95,7 +95,7 @@ class TherapistEarningsView(APIView):
         )
 
 
-# ---- Paystack payments -------------------------------------------------
+# ---- Daraja payments ---------------------------------------------------
 
 import json  # noqa: E402
 
@@ -108,7 +108,7 @@ from rest_framework.views import APIView as _APIView  # noqa: E402
 from accounts.throttles import PaymentStartThrottle  # noqa: E402
 from activities.models import ActivityRegistration  # noqa: E402
 
-from . import paystack, services  # noqa: E402
+from . import daraja, services  # noqa: E402
 from .models import Payment  # noqa: E402
 
 
@@ -165,28 +165,56 @@ class PaymentStatusView(_APIView):
         )
         if not owner_ok:
             return _Resp({"detail": "Payment not found."}, status=404)
-        payment = services.refresh_payment(payment)
+        try:
+            payment = services.refresh_payment(payment)
+        except services.PaymentError as exc:
+            return _Resp({"detail": str(exc)}, status=exc.status)
         return _Resp(_payment_payload(payment))
 
 
-class PaystackWebhookView(_APIView):
+class DarajaCallbackView(_APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_classes = []
 
     def post(self, request):
-        if not paystack.valid_signature(request.body, request.headers.get("x-paystack-signature", "")):
+        if not daraja.valid_callback_token(request.query_params.get("token", "")):
             return _Resp(status=401)
         try:
-            event = json.loads(request.body)
-        except ValueError:
+            body = json.loads(request.body)
+        except (TypeError, ValueError):
             return _Resp(status=400)
-        data = event.get("data") or {}
-        if event.get("event") in ("charge.success", "charge.failed") and data.get("reference"):
-            services.apply_result(data["reference"], data)
-        elif event.get("event") in ("transfer.success", "transfer.failed", "transfer.reversed"):
-            data = {**data, "status": event["event"].split(".", 1)[1]}
-            services.apply_transfer_event(data)
+        callback = (body.get("Body") or {}).get("stkCallback") or {}
+        checkout_id = callback.get("CheckoutRequestID")
+        merchant_id = callback.get("MerchantRequestID")
+        if not checkout_id or not merchant_id:
+            return _Resp(status=400)
+        payment = Payment.objects.filter(
+            checkout_request_id=checkout_id,
+            merchant_request_id=merchant_id,
+        ).first()
+        if payment is None:
+            return _Resp(status=200)
+
+        metadata = {
+            item.get("Name"): item.get("Value")
+            for item in ((callback.get("CallbackMetadata") or {}).get("Item") or [])
+            if isinstance(item, dict) and item.get("Name")
+        }
+        try:
+            result_code = int(callback.get("ResultCode"))
+        except (TypeError, ValueError):
+            return _Resp(status=400)
+        result = {
+            "status": "success" if result_code == 0 else "failed",
+            "result_code": result_code,
+            "result_description": callback.get("ResultDesc", ""),
+            "amount_kes": metadata.get("Amount"),
+            "receipt_number": metadata.get("MpesaReceiptNumber", ""),
+            "currency": "KES",
+            "raw_callback": body,
+        }
+        services.apply_result(payment.reference, result, callback=True)
         return _Resp(status=200)
 
 
@@ -219,7 +247,7 @@ class PayoutAccountView(_APIView):
         if t is None:
             return _Resp({"detail": "Only private therapists have a payout account."}, status=403)
         from .models import TherapistPayoutAccount
-        phone = paystack.normalize_phone(request.data.get("phone", ""))
+        phone = daraja.normalize_phone(request.data.get("phone", ""))
         name = (request.data.get("account_name") or "").strip()
         if not phone:
             return _Resp({"detail": "Enter a valid Safaricom number, e.g. 0712 345 678."}, status=400)
@@ -227,7 +255,6 @@ class PayoutAccountView(_APIView):
             return _Resp({"detail": "Enter the name registered on that M-Pesa line."}, status=400)
         account, _ = TherapistPayoutAccount.objects.get_or_create(therapist=t, defaults={"phone": phone[1:], "account_name": name})
         if account.phone != phone[1:] or account.account_name != name:
-            account.phone, account.account_name, account.recipient_code = phone[1:], name[:120], ""
+            account.phone, account.account_name = phone[1:], name[:120]
             account.save()
-        services.queue_sweep_for_therapist(t)
         return _Resp(self._payload(account))

@@ -18,6 +18,7 @@ import {
   Settings,
   UserRound,
   UserX,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
@@ -108,6 +109,7 @@ export default function Sidebar() {
             <NavItem icon={<Mountain size={18} />} label="Manage Activities" to="/admin-activities" active={location.pathname === '/admin-activities'} />
             <NavItem icon={<UserX size={18} />} label="Missed Sessions" to="/admin-no-shows" active={location.pathname === '/admin-no-shows'} />
             <NavItem icon={<Wallet size={18} />} label="Payments" to="/admin-payments" active={location.pathname === '/admin-payments'} />
+            <NavItem icon={<Users size={18} />} label="Accounts" to="/admin-users" active={location.pathname === '/admin-users'} />
             <NavItem icon={<BarChart size={18} />} label="Reports" to="/admin-reports" active={location.pathname === '/admin-reports'} />
             <button className="sidebar-link mobile-only-nav-item" type="button" onClick={handleLogout}>
               <span className="nav-item-icon"><LogOut size={18} /></span>
@@ -119,8 +121,7 @@ export default function Sidebar() {
             <NavItem icon={<Calendar size={18} />} label="Appointments" to="/therapist-dashboard" active={location.pathname === '/therapist-dashboard'} />
             <NavItem icon={<MessageCircle size={18} />} label="Chats" to="/therapist-chats" active={isChatRoute} badge={unread.total} />
             <NavItem icon={<BarChart size={18} />} label="Insights" to="/insights" active={location.pathname === '/insights'} />
-            {(user?.has_earnings === true ||
-              (user?.has_earnings == null && user?.therapist_type !== 'school_counsellor')) && (
+            {user?.has_earnings === true && (
               <NavItem icon={<DollarSign size={18} />} label="Earnings" to="/earnings" active={location.pathname === '/earnings'} />
             )}
             <NavItem icon={<Settings size={18} />} label="Settings" to="/settings" active={location.pathname === '/settings'} />

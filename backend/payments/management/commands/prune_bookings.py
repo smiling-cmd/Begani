@@ -20,8 +20,8 @@ class Command(BaseCommand):
     def handle(self, *args, keep, yes, **options):
         if keep < 0:
             raise CommandError("--keep must be 0 or more.")
-        if str(getattr(settings, "PAYSTACK_SECRET_KEY", "")).startswith("sk_live"):
-            raise CommandError("A live Paystack key is configured. Refusing: this would erase real payment records.")
+        if getattr(settings, "MPESA_ENVIRONMENT", "").lower() == "production":
+            raise CommandError("Production M-Pesa payments are configured. Refusing to erase payment records.")
 
         past = Booking.objects.filter(starts_at__lt=timezone.now()).order_by("-starts_at", "-pk")
         keep_ids = list(past.values_list("pk", flat=True)[:keep])

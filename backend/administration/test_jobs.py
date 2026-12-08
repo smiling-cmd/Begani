@@ -71,12 +71,8 @@ class JobTests(TestCase):
         self.assertTrue(TuaConversation.objects.filter(pk=kept_saved.pk).exists())
         self.assertTrue(TuaConversation.objects.filter(pk=kept_recent.pk).exists())
 
-    def test_payouts_job_skips_when_off_and_runs_when_on(self):
-        with mock.patch("payments.services.auto_payouts_active", return_value=False):
-            self.assertEqual(jobs.send_payouts(self.now)["started"], 0)
-        with mock.patch("payments.services.auto_payouts_active", return_value=True), \
-                mock.patch("payments.services.run_auto_payouts", return_value=[1, 2]):
-            self.assertEqual(jobs.send_payouts(self.now), {"started": 2})
+    def test_payouts_are_not_sent_by_scheduled_jobs(self):
+        self.assertNotIn("payouts", [name for name, _ in jobs.JOBS])
 
     def test_one_failing_job_does_not_stop_the_others(self):
         with mock.patch.object(jobs, "JOBS", (("boom", lambda now: 1 / 0), ("audit_purge", jobs.purge_old_audit_logs))):

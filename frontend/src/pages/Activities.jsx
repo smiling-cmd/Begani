@@ -42,6 +42,10 @@ const shortDate = (value) => fmt(value, { weekday: 'short', day: 'numeric', mont
 
 function durationLabel(minutes) {
   if (minutes < 60) return `${minutes} min`;
+  if (minutes % 1440 === 0) {
+    const days = minutes / 1440;
+    return `${days} ${days === 1 ? 'day' : 'days'}`;
+  }
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest ? `${hours} h ${rest} min` : `${hours} h`;

@@ -6,7 +6,7 @@ from administration import jobs
 class Command(BaseCommand):
     help = (
         "Run all of Begani's timed jobs once: pass overdue urgent requests on, expire unanswered booking "
-        "requests and unpaid activity holds, send pending payouts, and purge old Tua chats, counsellor chats "
+        "requests and unpaid activity holds, and purge old Tua chats, counsellor chats "
         "and audit logs. Safe to run every minute (cron: * * * * *)."
     )
 

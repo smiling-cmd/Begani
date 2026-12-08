@@ -12,7 +12,7 @@ const readPhone = () => { try { return localStorage.getItem(PHONE_KEY) || ''; } 
 const savePhone = (value) => { try { localStorage.setItem(PHONE_KEY, value); } catch { /* ignore */ } };
 
 /**
- * M-Pesa STK-push dialog (Paystack). `startUrl` is the POST endpoint that begins the payment.
+ * M-Pesa STK-push dialog. `startUrl` is the POST endpoint that begins the payment.
  * onPaid() runs after the payment is confirmed so the parent can refresh its data.
  */
 export default function PayWithMpesaDialog({ title, amount, startUrl, onClose, onPaid }) {

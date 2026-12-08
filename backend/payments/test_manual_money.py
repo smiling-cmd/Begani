@@ -6,7 +6,7 @@ from notifications.models import Notification
 
 from . import services
 from .models import LedgerEntry, Payment, Payout, Refund, TherapistPayoutAccount
-from .test_paystack import PaymentTestBase
+from .test_daraja import PaymentTestBase
 
 
 class ManualMoneyTests(PaymentTestBase):

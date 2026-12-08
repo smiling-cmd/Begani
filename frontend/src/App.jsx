@@ -21,6 +21,7 @@ const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const AdminResources = lazy(() => import('./pages/AdminResources'));
 const AdminActivities = lazy(() => import('./pages/AdminActivities'));
 const AdminNoShows = lazy(() => import('./pages/AdminNoShows'));
+const AdminUsers = lazy(() => import('./pages/AdminUsers'));
 const AdminPayments = lazy(() => import('./pages/AdminPayments'));
 const AdminReports = lazy(() => import('./pages/AdminReports'));
 const Insights = lazy(() => import('./pages/Insights'));
@@ -86,9 +87,10 @@ function App() {
           <Route path="/admin-activities" element={<ProtectedRoute allowedRoles={['admin']}><AdminActivities /></ProtectedRoute>} />
           <Route path="/admin-no-shows" element={<ProtectedRoute allowedRoles={['admin']}><AdminNoShows /></ProtectedRoute>} />
           <Route path="/admin-payments" element={<ProtectedRoute allowedRoles={['admin']}><AdminPayments /></ProtectedRoute>} />
+          <Route path="/admin-users" element={<ProtectedRoute allowedRoles={['admin']}><AdminUsers /></ProtectedRoute>} />
           <Route path="/admin-reports" element={<ProtectedRoute allowedRoles={['admin']}><AdminReports /></ProtectedRoute>} />
           <Route path="/insights" element={<ProtectedRoute allowedRoles={['therapist']}><Insights /></ProtectedRoute>} />
-          <Route path="/earnings" element={<ProtectedRoute allowedRoles={['therapist']} allowUser={(user) => user.has_earnings === true || (user.has_earnings == null && user.therapist_type !== 'school_counsellor')}><Earnings /></ProtectedRoute>} />
+          <Route path="/earnings" element={<ProtectedRoute allowedRoles={['therapist']} allowUser={(user) => user.has_earnings === true}><Earnings /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
           <Route path="/resources" element={<ProtectedRoute><Resources /></ProtectedRoute>} />
           <Route path="/activities" element={<ProtectedRoute><Activities /></ProtectedRoute>} />

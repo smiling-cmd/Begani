@@ -252,7 +252,7 @@ class BookingStatusUpdateView(APIView):
                 return Response({"error": "Booking transition is not available"}, status=status.HTTP_400_BAD_REQUEST)
 
             transition_method(new_status, by_user=request.user)
-            if new_status == 'cancelled_by_therapist':
+            if new_status in ('cancelled_by_therapist', 'declined'):
                 from payments.services import request_refund_if_paid
                 request_refund_if_paid(booking=booking, reason="Cancelled by therapist.")
 

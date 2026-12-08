@@ -29,9 +29,9 @@ class Command(BaseCommand):
                 number = daraja.normalize_phone(phone or "")
                 if not number:
                     raise CommandError("Give a valid --phone like 0712345678")
-                data = daraja.stk_push(phone=number, amount_kes=amount, reference="manual")
+                data = daraja.stk_push(phone=number, amount_kes=amount)
                 self.stdout.write(json.dumps(data, indent=2))
-                self.stdout.write("Now run: daraja_try query --checkout-id " + data["checkout_request_id"])
+                self.stdout.write("Now run: daraja_try query --checkout-id " + data["CheckoutRequestID"])
             else:
                 if not checkout_id:
                     raise CommandError("Give --checkout-id")

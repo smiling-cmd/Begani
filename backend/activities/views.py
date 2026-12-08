@@ -74,6 +74,8 @@ class AdminActivityCreateSerializer(serializers.ModelSerializer):
     def validate_duration_minutes(self, value):
         if value < 1:
             raise serializers.ValidationError("Duration must be at least one minute.")
+        if value > 60 * 24 * 30:
+            raise serializers.ValidationError("Duration cannot be longer than 30 days.")
         return value
 
     def validate_capacity(self, value):

@@ -6,7 +6,7 @@
 Everything is tagged with @begani.test addresses so it never mixes with real accounts. It refuses to
 run unless DEBUG is on (or --force) because it creates accounts with a known password.
 Counsellors and activities come from the existing seed_therapists and seed_activities commands.
-Payments are written straight to the tables (no Paystack calls) and no ledger rows are created.
+Payments are written straight to the tables and no ledger rows are created.
 """
 import random
 from datetime import timedelta
@@ -144,7 +144,7 @@ class Command(BaseCommand):
 
     def make_money(self, booking, how, number, requested, starts):
         payment = Payment.objects.create(
-            booking=booking, amount=booking.fee_kes_snapshot, status=Payment.Status.SUCCEEDED, provider="paystack",
+            booking=booking, amount=booking.fee_kes_snapshot, status=Payment.Status.SUCCEEDED, provider="daraja",
             reference=f"demo-pay-{number:04d}", paid_at=requested + timedelta(hours=8), mpesa_receipt=f"DEMO{number:05d}",
         )
         Payment.objects.filter(pk=payment.pk).update(initiated_at=requested + timedelta(hours=7))

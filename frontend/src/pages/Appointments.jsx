@@ -48,13 +48,6 @@ function relative(value, now) {
   return days === 1 ? 'Tomorrow' : `In ${days} days`;
 }
 
-function expiresIn(value, now) {
-  const hours = Math.round((new Date(value).getTime() - now) / 3_600_000);
-  if (hours <= 1) return 'Expires within the hour';
-  if (hours < 48) return `Expires in ${hours} hours`;
-  return `Expires in ${Math.round(hours / 24)} days`;
-}
-
 function escapeIcs(value) {
   return String(value || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
 }
@@ -144,7 +137,8 @@ export default function Appointments() {
 
   // Paid sessions: full refund when cancelled 24+ hours ahead, none (and the counsellor is paid) inside 24 hours.
   const cancelTerms = (appointment) => {
-    if (!appointment || appointment.status !== 'confirmed' || appointment.payment_status !== 'paid') return null;
+    if (!appointment || !['requested', 'confirmed'].includes(appointment.status) || appointment.payment_status !== 'paid') return null;
+    if (appointment.status === 'requested') return 'refund';
     return new Date(appointment.starts_at).getTime() - Date.now() < 24 * 3_600_000 ? 'late' : 'refund';
   };
 
@@ -226,7 +220,13 @@ export default function Appointments() {
         </div>
         {renderWho(appointment)}
         {renderMeta(appointment)}
-        {waiting && <p className="ap-hint">{appointment.therapist_name} usually replies within 48 hours. {expiresIn(appointment.confirm_by, now)}.</p>}
+        {waiting && <p className="ap-hint">
+          {appointment.payment_status === 'paid'
+            ? `Your session is waiting for ${appointment.therapist_name} to confirm.`
+            : appointment.payment_status === 'processing'
+              ? 'Your counsellor will confirm first. Payment will be available after confirmation.'
+              : 'Your counsellor will confirm this request first. You can pay after it is confirmed.'}
+        </p>}
         {!waiting && ['unpaid', 'processing'].includes(appointment.payment_status) && (
           <p className="ap-hint">
             {appointment.payment_status === 'processing'
@@ -234,9 +234,8 @@ export default function Appointments() {
               : `Your counsellor confirmed this session. Pay KES ${appointment.fee_kes_snapshot.toLocaleString()} to secure it.`}
           </p>
         )}
-        {waiting && appointment.payment_status !== 'free' && <p className="ap-hint">You’ll be asked to pay (KES {appointment.fee_kes_snapshot.toLocaleString()}) once it’s confirmed.</p>}
         <div className="ap-actions">
-          {!waiting && ['unpaid', 'processing'].includes(appointment.payment_status) && (
+          {!waiting && ['unpaid', 'processing'].includes(appointment.payment_status) && appointment.payment_status !== 'free' && (
             <button type="button" className="button" onClick={() => setPaying(appointment)}>
               <Smartphone size={16} /> {appointment.payment_status === 'processing' ? 'Check payment' : `Pay KES ${appointment.fee_kes_snapshot.toLocaleString()}`}
             </button>
@@ -263,7 +262,7 @@ export default function Appointments() {
           </div>
           <span className="ap-row-when">{fullDate(appointment.starts_at)} · {fmt(appointment.starts_at, { hour: 'numeric', minute: '2-digit' })}</span>
           {PAST_HINT[appointment.status] && <span className="ap-row-hint">{PAST_HINT[appointment.status]}</span>}
-          {appointment.no_show_report_status === 'pending' && <span className="ap-row-hint">Report received{appointment.payment_status === 'paid' ? ', your refund is on its way,' : ''} and waiting for an admin to review.</span>}
+          {appointment.no_show_report_status === 'pending' && <span className="ap-row-hint">{appointment.payment_status === 'paid' ? 'Report received, your refund is on its way, and ' : 'Report received and '}waiting for an admin to review.</span>}
           {appointment.can_report_no_show && (
             <button type="button" className="text-button ap-report" onClick={() => setReporting(appointment)}>Your counsellor didn’t show up? Tell us</button>
           )}

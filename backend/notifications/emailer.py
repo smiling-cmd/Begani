@@ -21,6 +21,7 @@ SUBJECTS = {
     "booking_declined": "Your session request was declined",
     "booking_expired": "Your session request expired",
     "booking_cancelled": "A session was cancelled",
+    "payment_received": "Student payment received",
     "crisis_alert": "Urgent: action needed",
     "refund_requested": "Your refund is on its way",
     "refund_sent": "Your refund has been sent",

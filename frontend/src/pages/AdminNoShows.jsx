@@ -11,7 +11,7 @@ const REFUND_TEXT = {
   pending: 'Refund queued: send it from the Payments page',
   succeeded: 'Refund sent to the student',
   failed: 'Refund needs attention',
-  not_paid: 'Student had not paid yet',
+  not_paid: 'Payment pending; no refund to send',
   free: 'Free session',
 };
 
@@ -79,7 +79,7 @@ export default function AdminNoShows() {
         <header className="page-heading">
           <div className="eyebrow"><UserX size={16} /> Session quality</div>
           <h1>Missed sessions</h1>
-          <p>Students can report a counsellor who did not show up within 24 hours. A refund is queued for them straight away (you send it from the Payments page); you check what happened here.</p>
+          <p>Students can report a counsellor who did not show up within 24 hours. Paid sessions receive a refund straight away (you send it from the Payments page); unpaid sessions require no refund. Review what happened here.</p>
         </header>
 
         <section className="panel admin-content-panel is-wide">

@@ -8,7 +8,7 @@ from administration.models import AuditLog
 from counsellors.models import AvailabilitySlot
 from notifications.models import Notification
 from payments.models import Payment, Payout, Refund
-from payments.test_paystack import PaymentTestBase, make_student
+from payments.test_daraja import PaymentTestBase, make_student
 
 from .models import Booking, NoShowReport
 
@@ -160,18 +160,12 @@ class LateCancellationTests(PaymentTestBase):
         self.assertFalse(Refund.objects.exists())
         self.assertTrue(Payout.objects.filter(booking=b).exists())
 
-    def test_late_cancel_payout_is_sent_once_counsellor_has_a_number(self):
-        from unittest import mock
-        from payments import paystack, services
-        from payments.models import TherapistPayoutAccount
+    def test_late_cancel_leaves_manual_payout_pending(self):
         b = self.paid_booking(2)
-        TherapistPayoutAccount.objects.create(therapist=self.therapist, phone="254712345678", account_name="T")
-        with mock.patch.object(paystack, "create_recipient", return_value="RCP"), \
-                mock.patch.object(paystack, "initiate_transfer", return_value={"status": "pending", "transfer_code": "TRF"}), \
-                self.settings(PAYSTACK_SECRET_KEY="sk_test_dummy"), self.captureOnCommitCallbacks(execute=True):
+        with self.captureOnCommitCallbacks(execute=True):
             self.cancel(b)
         payout = Payout.objects.get(booking=b)
-        self.assertEqual(payout.status, Payout.Status.PROCESSING)
+        self.assertEqual(payout.status, Payout.Status.PENDING)
         self.assertFalse(Refund.objects.exists())
 
     def test_unconfirmed_request_cancelled_late_is_still_free_to_cancel(self):

@@ -6,7 +6,7 @@ from accounts.models import User
 from administration.models import AuditLog
 from bookings.models import Booking
 from counsellors.models import AvailabilitySlot
-from payments.test_paystack import PaymentTestBase
+from payments.test_daraja import PaymentTestBase
 from resources.models import Resource, ResourceCategory
 
 from .models import Notification

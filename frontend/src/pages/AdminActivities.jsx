@@ -11,7 +11,7 @@ const TYPES = [
   ['group_talk', 'Group talk'], ['mindfulness', 'Mindfulness'], ['picnic', 'Picnic'], ['trip', 'Wellbeing trip'], ['other', 'Other'],
 ];
 
-const emptyForm = { title: '', type: 'group_talk', description: '', starts_at: '', duration_minutes: '60', location_text: '', capacity: '20', fee_kes: '0' };
+const emptyForm = { title: '', type: 'group_talk', description: '', starts_at: '', duration_value: '1', duration_unit: 'hours', location_text: '', capacity: '20', fee_kes: '0' };
 
 const toLocalInput = (iso) => {
   const date = new Date(iso);
@@ -23,10 +23,30 @@ const formatWhen = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'sh
 
 function ActivityForm({ activity, onClose, onSaved }) {
   const editing = Boolean(activity);
-  const [form, setForm] = useState(() => (activity ? {
-    title: activity.title, type: activity.type, description: activity.description || '', starts_at: toLocalInput(activity.starts_at),
-    duration_minutes: String(activity.duration_minutes), location_text: activity.location_text, capacity: String(activity.capacity), fee_kes: String(activity.fee_kes),
-  } : emptyForm));
+  const [form, setForm] = useState(() => {
+    if (!activity) return emptyForm;
+    const minutes = activity.duration_minutes;
+    let duration_value = String(minutes);
+    let duration_unit = 'minutes';
+    if (minutes % 1440 === 0) {
+      duration_value = String(minutes / 1440);
+      duration_unit = 'days';
+    } else if (minutes % 60 === 0) {
+      duration_value = String(minutes / 60);
+      duration_unit = 'hours';
+    }
+    return {
+      title: activity.title,
+      type: activity.type,
+      description: activity.description || '',
+      starts_at: toLocalInput(activity.starts_at),
+      duration_value,
+      duration_unit,
+      location_text: activity.location_text,
+      capacity: String(activity.capacity),
+      fee_kes: String(activity.fee_kes),
+    };
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -45,9 +65,22 @@ function ActivityForm({ activity, onClose, onSaved }) {
     }
     setSaving(true);
     setError('');
+    const unitMinutes = form.duration_unit === 'days' ? 1440 : form.duration_unit === 'hours' ? 60 : 1;
+    const durationMinutes = Number(form.duration_value) * unitMinutes;
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 1) {
+      setError('Choose a valid duration.');
+      setSaving(false);
+      return;
+    }
     const payload = {
-      ...form, starts_at: start.toISOString(), duration_minutes: Number(form.duration_minutes),
-      capacity: Number(form.capacity), fee_kes: Number(form.fee_kes),
+      title: form.title,
+      type: form.type,
+      description: form.description,
+      starts_at: start.toISOString(),
+      duration_minutes: durationMinutes,
+      location_text: form.location_text,
+      capacity: Number(form.capacity),
+      fee_kes: Number(form.fee_kes),
     };
     try {
       if (editing) await api.patch(`/api/activities/admin/${activity.id}/`, payload);
@@ -75,8 +108,16 @@ function ActivityForm({ activity, onClose, onSaved }) {
         <label className="admin-form-field"><span>Location</span>
           <input name="location_text" value={form.location_text} onChange={update} maxLength={255} required /></label>
         <div className="ap-grid">
-          <label className="admin-form-field"><span>Duration (minutes)</span>
-            <input name="duration_minutes" type="number" min="1" value={form.duration_minutes} onChange={update} required /></label>
+          <label className="admin-form-field"><span>Duration</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 110px', gap: 8 }}>
+            <input name="duration_value" type="number" min="1" step="1" value={form.duration_value} onChange={update} required />
+            <select name="duration_unit" value={form.duration_unit} onChange={update}>
+              <option value="minutes">Minutes</option>
+              <option value="hours">Hours</option>
+              <option value="days">Days</option>
+            </select>
+          </div>
+          </label>
           <label className="admin-form-field"><span>Capacity</span>
             <input name="capacity" type="number" min="1" value={form.capacity} onChange={update} required /></label>
           <label className="admin-form-field"><span>Fee (KES, 0 = free)</span>

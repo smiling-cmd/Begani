@@ -5,7 +5,7 @@ from .views import (
     BookingPayView,
     PaymentStatusView,
     PayoutAccountView,
-    PaystackWebhookView,
+    DarajaCallbackView,
     RegistrationPayView,
     TherapistEarningsView,
 )
@@ -15,7 +15,7 @@ urlpatterns = [
     path("booking/<uuid:pk>/pay/", BookingPayView.as_view(), name="booking-pay"),
     path("registration/<uuid:pk>/pay/", RegistrationPayView.as_view(), name="registration-pay"),
     path("payout-account/", PayoutAccountView.as_view(), name="payout-account"),
-    path("webhook/", PaystackWebhookView.as_view(), name="paystack-webhook"),
+    path("daraja/callback/", DarajaCallbackView.as_view(), name="daraja-callback"),
     path("admin/refunds/", AdminRefundListView.as_view(), name="admin-refunds"),
     path("admin/refunds/<uuid:pk>/complete/", AdminRefundCompleteView.as_view(), name="admin-refund-complete"),
     path("admin/payouts/", AdminPayoutListView.as_view(), name="admin-payouts"),
