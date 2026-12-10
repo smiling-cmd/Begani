@@ -19,7 +19,7 @@
   --terracotta-text: #9a4631;   /* terracotta as text on pale backgrounds   (5.4 on pink) */
   --terracotta-solid: #a94f38;  /* terracotta behind white text             (5.4)         */
   --eyebrow-ink: #0b6a5d;       /* small teal labels on pale pills          (5.4)         */
-  --focus-ring: #8f3d2c;
+  --focus-ring: #0b6a5d;
   --on-brand-green: #ffffff;    /* text on a --brand-green button                         */
   --brand-green: #14452f;       /* was only defined for night mode, so light-mode buttons using it had no background */
 }
@@ -28,7 +28,7 @@
   --terracotta-text: #f2a891;
   --terracotta-solid: #b4563e;
   --eyebrow-ink: #6fe3d0;
-  --focus-ring: #ffd0bd;
+  --focus-ring: #6fe3d0;
   --on-brand-green: #171d19;    /* --brand-green is bright teal at night: use dark text */
 }
 
@@ -40,6 +40,11 @@
 :root :is(.begani-input-wrapper, .rx-search, .fs-search, .ax-search, .chat-search, .tua-composer, .chat-composer):has(:focus-visible) {
   outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
+}
+
+/* Composite controls show focus on the wrapper instead of outlining the field twice. */
+:root :is(.begani-input-wrapper, .rx-search, .fs-search, .ax-search, .chat-search, .tua-composer, .chat-composer):has(:focus-visible) :is(input, select, textarea):focus-visible {
+  outline: none;
 }
 
 :root .auth-field input:focus-visible { outline: none; }

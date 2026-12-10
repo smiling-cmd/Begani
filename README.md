@@ -1,78 +1,228 @@
-# BEGANI — Share the load.
+# BEGANI - Share the load
 
-A student wellbeing and counselling web app: an AI companion (TUA), booking and chat with counsellors and
-therapists, mood check-ins and journalling, wellbeing activities, resources, and an admin portal.
+BEGANI is a student wellbeing and counselling platform for mental health support.
+It combines an AI companion, counsellor discovery and bookings, private chat,
+mood tracking, wellbeing exercises, resources, activities, and role-based
+administration.
 
-- **Frontend:** React 19 + Vite + React Router (`frontend/`)
-- **Backend:** Django REST Framework + JWT (`backend/`)
-- **Roles:** student, therapist (school counsellor or private), admin
+## Tech stack
 
-## Run it locally
+- **Frontend:** React 19, Vite, React Router, Axios
+- **Backend:** Django 6.1, Django REST Framework, Simple JWT
+- **Database:** SQLite in local development; PostgreSQL for production
+- **Integrations:** Groq (TUA), Mailjet or SMTP email, Google Sign-In,
+  Safaricom Daraja M-Pesa, and S3-compatible object storage
 
-Backend (Python 3.12+):
+## Main features
 
-```bash
-cd backend
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env                                   # then fill in the values
-python manage.py migrate
-python manage.py seed_audio                            # optional: sample wellbeing audio
-python manage.py runserver                             # http://127.0.0.1:8000
+- Student registration with email verification and password reset
+- TUA AI companion, with conversation retention and encryption
+- Mood check-ins, journalling, insights, and wellbeing exercises
+- School counsellor and private therapist profiles
+- Booking requests, appointments, urgency escalation, and no-show reports
+- Private messaging between students and counsellors
+- Resources, audio, and wellbeing activities
+- Therapist dashboards and earnings
+- Admin dashboards for users, resources, activities, payments, no-shows,
+  reports, and platform configuration
+
+## Project structure
+
+```text
+frontend/       React 19 + Vite application
+backend/        Django REST Framework API
+backend/config/ Django settings and project URLs
+backend/*/      API apps for accounts, bookings, payments, and other features
+DEPLOY.md       Production deployment instructions
+render.yaml     Optional Render deployment blueprint
 ```
 
-Frontend (Node 20+):
+## Prerequisites
 
-```bash
+- Python 3.12 or newer
+- Node.js 20.19 or newer
+- npm
+
+## Local setup
+
+### 1. Configure the backend
+
+From the repository root on Windows:
+
+```powershell
+cd backend
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item .env.example .env
+python manage.py migrate
+python manage.py runserver
+```
+
+The API runs at `http://127.0.0.1:8000`. Copying `.env.example` provides a
+development configuration that uses SQLite and Django's console email backend.
+
+Optional seed data:
+
+```powershell
+python manage.py seed_therapists
+python manage.py seed_activities
+python manage.py seed_articles
+python manage.py seed_audio
+```
+
+### 2. Configure the frontend
+
+Open a second terminal:
+
+```powershell
 cd frontend
 npm install
-npm run dev                                            # http://localhost:5173
+npm run dev
 ```
 
-## Checks
+The frontend runs at `http://localhost:5173`. In local development it uses
+`http://127.0.0.1:8000` as the API URL without requiring `VITE_API_URL`.
 
-```bash
-cd backend && python manage.py test                    # backend tests
-cd frontend && npm run lint && npm run build           # lint and production build
+To configure a non-default API URL:
+
+```text
+VITE_API_URL=http://127.0.0.1:8000
+VITE_GOOGLE_CLIENT_ID=<your Google OAuth web client ID>
 ```
 
-## Sign-up email codes
+Do not include a trailing slash in `VITE_API_URL`.
 
-New students get a 6-digit code by email (valid 10 minutes, 5 tries). While developing with the console backend, the code is printed in the backend terminal. To send real email through Mailjet, verify a sender address in Mailjet and configure:
+## Environment variables
 
-```
+Start from `backend/.env.example`. The main variables are:
+
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Django signing key |
+| `DJANGO_DEBUG` | `True` for local development; `False` in production |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated allowed host names |
+| `DATABASE_URL` | PostgreSQL or another Django database URL |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins |
+| `FRONTEND_URL` | Frontend origin used in password reset links |
+| `ENCRYPTION_KEY` | Salt for private fields encrypted at rest |
+| `GROQ_API_KEY` | Enables TUA AI responses |
+| `GOOGLE_CLIENT_ID` | Enables Google Sign-In |
+| `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` | Mailjet email delivery |
+| `DJANGO_DEFAULT_FROM_EMAIL` | Sender address for application email |
+| `AWS_*` | Optional S3-compatible file storage |
+| `DARAJA_*` | Safaricom Daraja payments and payouts |
+| `CRON_SECRET` | Bearer secret for scheduled job requests |
+
+Keep secrets in environment variables or the deployment platform's secret
+store. Do not commit `.env`, and never change `ENCRYPTION_KEY` after private
+data has been stored.
+
+## Email
+
+Local development uses Django's console email backend by default. New accounts
+receive a six-digit verification code by email. The code is printed in the
+backend terminal when it is not being delivered by a real provider.
+
+For Mailjet, configure:
+
+```text
 DJANGO_EMAIL_BACKEND=anymail.backends.mailjet.EmailBackend
-MAILJET_API_KEY=<your Mailjet API key>
-MAILJET_SECRET_KEY=<your Mailjet secret key>
+MAILJET_API_KEY=<Mailjet API key>
+MAILJET_SECRET_KEY=<Mailjet secret key>
 DJANGO_DEFAULT_FROM_EMAIL=Begani <no-reply@your-verified-domain>
 ```
 
-Keep both credentials only in environment variables; never commit or paste them into chat. Test delivery with `python manage.py send_test_email you@example.com`.
+Test delivery from the backend directory:
+
+```powershell
+python manage.py send_test_email you@example.com
+```
 
 ## Scheduled jobs
 
-One command does all the timed work (urgent requests moving to the next counsellor after 15 minutes, expiring unanswered booking requests, unpaid activity holds, payouts, and the retention purges). It is safe to run repeatedly:
+Run all scheduled jobs once:
 
-```
+```powershell
 python manage.py run_scheduled_jobs
 ```
 
-Run it every minute from cron (`* * * * * cd /path/backend && python manage.py run_scheduled_jobs`) or any scheduler on your host. Use `--only payouts` to run a single job.
+The command is safe to repeat. It handles urgent-request escalation, booking
+expiry, unpaid activity holds, payouts, and retention cleanup. Use
+`--only <job-name>` to run one job, or schedule the command regularly with a
+cron service or hosted scheduler.
 
-## Notes
-
-- Private chats, journals, TUA conversations and counsellor reports are encrypted at rest; set `ENCRYPTION_KEY`
-  in production (see `backend/.env.example`).
-- Payments use M-Pesa STK Push through Safaricom Daraja; set the `DARAJA_*` variables (see `backend/.env.example`) and a public HTTPS callback URL in production. Refunds and counsellor payouts are sent by university admins by M-Pesa and recorded on the admin Payments page.
-- Run `python manage.py purge_tua_conversations` on a daily schedule to clear expired TUA chats.
+In production, the repository's GitHub Actions workflow calls the protected
+`/api/admin/jobs/run/` endpoint every five minutes. Configure `BACKEND_URL`
+and `CRON_SECRET` as repository secrets.
 
 ## Demo data
 
-For presentations, fill a development database with demo students, bookings, payments, refunds, no-show reports and activity sign-ups so the admin reports show real numbers:
+For presentations, seed a development database with students, therapists,
+bookings, payments, refunds, no-show reports, activities, and admin reports:
 
-```
-python manage.py seed_demo            # add the data (skips if already there)
-python manage.py seed_demo --reset    # remove it and add it again
+```powershell
+python manage.py seed_demo
+python manage.py seed_demo --reset
 ```
 
-Demo accounts use `@begani.test` addresses and the password `Demo-Pass-2026` (admin: `demo.admin@begani.test`, student: `demo.student1@begani.test`). It only runs with `DEBUG` on, or with `--force`.
+Demo accounts use the `@begani.test` domain and the password
+`Demo-Pass-2026`. Useful accounts include:
+
+- Admin: `demo.admin@begani.test`
+- Student: `demo.student1@begani.test`
+
+The command refuses to run against a production database unless `--force` is
+provided.
+
+## Checks
+
+Backend tests:
+
+```powershell
+cd backend
+python manage.py test
+```
+
+Frontend lint and production build:
+
+```powershell
+cd frontend
+npm run lint
+npm run build
+```
+
+Use both frontend and backend checks after changes that cross API and UI
+boundaries.
+
+## Payments and media
+
+BEGANI uses Safaricom Daraja for M-Pesa STK Push payments and may use Daraja
+B2C for therapist payouts. Review and configure all `DARAJA_*` variables in
+`backend/.env.example`, and expose public HTTPS callback URLs in production.
+Do not enable live payouts until Safaricom has enabled B2C for the shortcode
+and the callback credentials have been verified.
+
+By default, uploaded media is stored on the local filesystem. For persistent
+production uploads, configure an S3-compatible storage bucket. Existing local
+files can be copied to the configured bucket with:
+
+```powershell
+python manage.py upload_media
+```
+
+## Deployment
+
+The current deployment layout uses:
+
+- Django API on Railway
+- React/Vite frontend on Vercel
+- PostgreSQL on Supabase
+- GitHub Actions for scheduled jobs
+
+Follow [DEPLOY.md](DEPLOY.md) for the deployed service names, required
+environment variables, callbacks, and final smoke checks.
+
+`render.yaml` is an optional Render blueprint and is not used by the current
+Railway deployment.
