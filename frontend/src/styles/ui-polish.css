@@ -1,0 +1,114 @@
+/* UI polish: small, additive refinements loaded last.
+   No colours are defined here (everything reuses the existing tokens) and no markup or behaviour changes.
+   Each block says what it fixes, so a rule is easy to drop if it is ever not wanted. */
+
+/* ---------- Smoother page feel ---------- */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Quieter, themed scrollbars (areas that hide theirs on purpose keep doing so: class rules are more specific) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sage) 75%, transparent) transparent;
+}
+
+/* ---------- Numbers line up in prices, times and tables ---------- */
+table,
+time,
+.price-tag,
+[class*='amount'],
+[class*='price'] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Links in running text ---------- */
+a:not([class]) {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+/* ---------- Buttons: a clear pressed state, and the same hover feel on secondary buttons ---------- */
+.btn-secondary,
+.button-secondary,
+.button-light {
+  transition: transform .18s var(--ease), background .18s var(--ease), border-color .18s var(--ease), box-shadow .18s var(--ease);
+}
+
+.btn-secondary:hover:not(:disabled),
+.button-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.button:active:not(:disabled),
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.button-secondary:active:not(:disabled),
+.button-light:active:not(:disabled),
+.filter-chip:active,
+.icon-button:active {
+  transform: translateY(0) scale(.98);
+  transition-duration: .08s;
+}
+
+/* No double-tap zoom delay on tappable things */
+a,
+button,
+[role='button'],
+summary,
+label {
+  touch-action: manipulation;
+}
+
+/* Disabled form fields look disabled */
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+/* ---------- Touch screens ---------- */
+/* A finger leaves the hover state "stuck" on, so skip the lift there. */
+@media (hover: none) {
+  .button:hover:not(:disabled),
+  .btn-primary:hover:not(:disabled),
+  .btn-secondary:hover:not(:disabled),
+  .button-secondary:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* iOS Safari zooms the page when a field under 16px is focused. */
+@media (max-width: 700px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* ---------- Sign in and Sign up on tablets and phones ---------- */
+/* The intro text had a 500px flex-basis that became its height once the page stacked,
+   which pushed the form a whole screen down. Let it size to its content instead. */
+@media (max-width: 960px) {
+  .auth-hero-text {
+    flex: 0 0 auto;
+  }
+
+  .auth-stage {
+    gap: 8px;
+  }
+}
