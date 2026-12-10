@@ -223,12 +223,6 @@ class GoogleLoginView(APIView):
         created = False
         user = User.objects.filter(email__iexact=email).first()
         if user is None:
-            # Same rule as the sign-up form: new accounts are students with a university email.
-            if not email.endswith('.ac.ke'):
-                return Response(
-                    {'detail': 'Please sign up with your university email, ending in .ac.ke.'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
             user = User.objects.create_user(
                 email=email,
                 password=None,

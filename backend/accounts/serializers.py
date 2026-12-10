@@ -16,13 +16,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         fields = ('full_name', 'email', 'password', 'phone')
 
     def validate_email(self, value):
-        # Public sign-up is student-only, so any Kenyan university (.ac.ke)
-        # email is accepted. Normalise the whole address, not just the domain.
+        # Normalize the full address before checking for an existing account.
         email = value.strip().lower()
-        if not email.endswith('.ac.ke'):
-            raise serializers.ValidationError(
-                "Use your university email, ending in .ac.ke."
-            )
         existing = User.objects.filter(email__iexact=email).first()
         if existing is not None and not is_unverified_student(existing):
             raise serializers.ValidationError("An account with this email already exists.")

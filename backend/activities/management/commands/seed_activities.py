@@ -1,4 +1,4 @@
-"""Add a starter set of wellbeing activities (some free, some paid).
+"""Seed a catalog of wellbeing activities (some free, some paid).
 
 Run:  python manage.py seed_activities
 Safe to run again: activities are matched by title, so nothing is duplicated.
@@ -38,6 +38,22 @@ CATALOG = [
      "A full-day trip with a lakeside walk, boat time and a group lunch. A proper break from exams."),
     ("Reading Club: Short Stories", T.READING_CLUB, 3, 2, 16, 75, "Library seminar room, JKUAT", 20, 0,
      "Read a short story together and talk about it. Fiction and poetry, no homework."),
+    ("Breathing and Grounding Workshop", T.MINDFULNESS, 1, 1, 16, 60, "Wellbeing room, JKUAT", 25, 0,
+     "Try gentle breathing and grounding exercises in a calm, beginner-friendly session. Sharing is optional."),
+    ("Creative Journaling Hour", T.MINDFULNESS, 2, 2, 16, 75, "Library seminar room, JKUAT", 20, 0,
+     "Use optional writing prompts to pause and reflect. Your journal is private; no one has to read aloud."),
+    ("Board Games and Tea Social", T.OTHER, 4, 1, 17, 120, "Student centre, JKUAT", 32, 0,
+     "Drop in for board games, tea and easy conversation. Come with friends or join a table on arrival."),
+    ("Beginner Badminton Meetup", T.OTHER, 6, 2, 9, 90, "JKUAT sports courts", 20, 200,
+     "A relaxed doubles session for beginners. The fee covers court time and shared shuttlecocks; loaner rackets are available."),
+    ("Acoustic Jam Session", T.MUSIC, 5, 3, 17, 120, "Student centre, JKUAT", 40, 0,
+     "Bring an instrument, sing along or simply listen. All experience levels are welcome."),
+    ("Clay and Calm Workshop", T.PAINTING, 6, 3, 14, 120, "Art room, JKUAT", 16, 700,
+     "Shape a small clay keepsake in a relaxed, guided workshop. The fee covers clay and basic tools."),
+    ("Nature Photography Walk", T.HIKING, 2, 3, 8, 90, "JKUAT campus paths, Juja", 25, 0,
+     "Take a slow campus walk and notice small details in nature. A phone camera is all you need."),
+    ("Study Break Stretch and Reset", T.YOGA, 1, 4, 17, 45, "JKUAT sports field", 35, 0,
+     "Take a screen break with gentle stretches and simple breathing. No mat or previous experience required."),
 ]
 
 
@@ -51,7 +67,7 @@ def next_date(weekday, weeks_ahead, hour):
 
 
 class Command(BaseCommand):
-    help = "Add starter wellbeing activities (some free, some paid). Safe to run again."
+    help = "Seed wellbeing activities (some free, some paid). Safe to run again."
 
     def add_arguments(self, parser):
         parser.add_argument("--refresh-dates", action="store_true", help="Move existing seeded activities to the next upcoming dates.")

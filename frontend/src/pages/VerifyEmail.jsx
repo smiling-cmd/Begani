@@ -105,7 +105,7 @@ export default function VerifyEmail() {
             inputMode="email"
             value={email}
             onChange={(event) => { setEmail(event.target.value); setError(''); }}
-            placeholder="you@university.ac.ke"
+            placeholder="you@example.com"
             required
           />
         )}

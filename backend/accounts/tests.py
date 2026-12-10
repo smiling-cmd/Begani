@@ -306,11 +306,11 @@ class GoogleLoginTests(APITestCase):
         with patch(target, side_effect=error) if error else patch(target, return_value=info):
             return self.client.post(self.URL, {"credential": "fake-token"}, format="json")
 
-    def test_new_university_email_creates_a_student_and_returns_tokens(self):
-        response = self.sign_in({"email": "New.Person@jkuat.ac.ke", "email_verified": True, "name": "New Person"})
+    def test_new_verified_gmail_creates_a_student_and_returns_tokens(self):
+        response = self.sign_in({"email": "New.Person@gmail.com", "email_verified": True, "name": "New Person"})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data["created"])
-        user = User.objects.get(email="new.person@jkuat.ac.ke")
+        user = User.objects.get(email="new.person@gmail.com")
         self.assertEqual(user.role, User.Role.STUDENT)
         self.assertEqual(user.full_name, "New Person")
         self.assertFalse(user.has_usable_password())
@@ -332,13 +332,8 @@ class GoogleLoginTests(APITestCase):
         me = self.client.get("/api/auth/me/", HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
         self.assertEqual(me.data["role"], User.Role.THERAPIST)
 
-    def test_new_non_university_email_cannot_sign_up(self):
-        response = self.sign_in({"email": "someone@gmail.com", "email_verified": True})
-        self.assertEqual(response.status_code, 400)
-        self.assertFalse(User.objects.filter(email="someone@gmail.com").exists())
-
     def test_unverified_google_email_is_rejected(self):
-        self.assertEqual(self.sign_in({"email": "a@jkuat.ac.ke", "email_verified": False}).status_code, 400)
+        self.assertEqual(self.sign_in({"email": "someone@gmail.com", "email_verified": False}).status_code, 400)
 
     def test_inactive_account_is_refused(self):
         User.objects.create_user(email="off@jkuat.ac.ke", password="x-password-1", role=User.Role.STUDENT, is_active=False)
@@ -400,6 +395,19 @@ class EmailVerificationTests(APITestCase):
         self.assertIsNone(user.email_verified_at)
         self.assertEqual(user.full_name, "Verify Me")
         self.assertTrue(StudentProfile.objects.filter(user=user).exists())
+
+    def test_gmail_signup_requires_email_verification_before_sign_in(self):
+        email = "verify-me+student@gmail.com"
+        response = self.register(email=email)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(mail.outbox[-1].to, [email])
+        self.assertFalse(User.objects.get(email=email).is_active)
+        sign_in = self.client.post(
+            "/api/token/", {"email": email, "password": self.PASSWORD}, format="json"
+        )
+        self.assertEqual(sign_in.status_code, 403)
+        self.assertEqual(self.verify(self.sent_code(), email=email).status_code, 200)
+        self.assertTrue(User.objects.get(email=email).is_active)
 
     def test_cannot_sign_in_before_verifying_and_is_told_why(self):
         self.register()

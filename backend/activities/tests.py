@@ -236,7 +236,7 @@ class SeedActivitiesCommandTests(APITestCase):
         call_command("seed_activities", stdout=StringIO())
         call_command("seed_activities", stdout=StringIO())
         activities = Activity.objects.all()
-        self.assertEqual(activities.count(), 10)
+        self.assertEqual(activities.count(), 18)
         self.assertTrue(activities.filter(fee_kes=0).exists())
         self.assertTrue(activities.filter(fee_kes__gt=0).exists())
         self.assertTrue(set(activities.values_list("type", flat=True)) >= {"painting", "hiking", "picnic", "trip"})
