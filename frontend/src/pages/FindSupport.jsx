@@ -27,6 +27,27 @@ const FORMATS = {
 };
 
 const HUES = [152, 168, 24, 200, 340, 44];
+const THERAPIST_CACHE_TTL_MS = 60_000;
+
+let therapistListCache = { data: null, expiresAt: 0 };
+let therapistListRequest = null;
+
+function fetchTherapists(forceRefresh = false) {
+  if (!forceRefresh && therapistListCache.data && therapistListCache.expiresAt > Date.now()) {
+    return Promise.resolve(therapistListCache.data);
+  }
+  if (therapistListRequest) return therapistListRequest;
+
+  therapistListRequest = api.get('/api/counsellors/')
+    .then(({ data }) => {
+      const therapists = Array.isArray(data) ? data : data.results || [];
+      therapistListCache = { data: therapists, expiresAt: Date.now() + THERAPIST_CACHE_TTL_MS };
+      return therapists;
+    })
+    .finally(() => { therapistListRequest = null; });
+
+  return therapistListRequest;
+}
 
 function initials(name = '') {
   const parts = name.replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, '').trim().split(/\s+/).filter(Boolean);
@@ -58,18 +79,17 @@ export default function FindSupport() {
   const [chatError, setChatError] = useState('');
 
   useEffect(() => {
-    const fetchTherapists = async () => {
-      try {
-        const res = await api.get('/api/counsellors/');
-        setTherapists(Array.isArray(res.data) ? res.data : res.data.results || []);
-      } catch (requestError) {
-        console.error('Failed to fetch therapists', requestError);
-        setError('We couldn’t load counsellors right now. Please try again.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchTherapists();
+    let active = true;
+    fetchTherapists(retryCount > 0)
+      .then((items) => { if (active) setTherapists(items); })
+      .catch((requestError) => {
+        if (active) {
+          console.error('Failed to fetch therapists', requestError);
+          setError('We couldn’t load counsellors right now. Please try again.');
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [token, retryCount]);
 
   const counts = useMemo(() => ({
@@ -171,7 +191,7 @@ export default function FindSupport() {
                   <article className="fs-card" key={therapist.id} style={{ '--hue': hue }}>
                     <div className="fs-card-head">
                       {therapist.profile_image
-                        ? <img className="fs-avatar fs-avatar-photo" src={resolveTherapistPhoto(therapist.profile_image)} alt={therapist.display_name} />
+                        ? <img className="fs-avatar fs-avatar-photo" src={resolveTherapistPhoto(therapist.profile_image)} alt={therapist.display_name} loading="lazy" decoding="async" />
                         : <div className="fs-avatar" aria-hidden="true">{initials(therapist.display_name)}</div>}
                       <div className="fs-card-who">
                         <h2>{therapist.display_name}</h2>
