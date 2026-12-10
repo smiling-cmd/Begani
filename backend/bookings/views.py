@@ -100,10 +100,8 @@ class StudentBookingCancelView(APIView):
             booking.transition(Booking.Status.CANCELLED_BY_STUDENT, by_user=request.user, reason="Cancelled by student" + (" less than 24 hours before the session." if late else "."))
         except ValueError as error:
             return Response({"error": str(error)}, status=status.HTTP_400_BAD_REQUEST)
-        from payments.services import queue_payout_for_booking, request_refund_if_paid
-        if late:
-            queue_payout_for_booking(booking.pk)
-        else:
+        from payments.services import request_refund_if_paid
+        if not late:  # a late cancellation keeps its payout, so the counsellor is still paid
             request_refund_if_paid(booking=booking, reason="Cancelled by student.")
         booking.refresh_from_db()
         return Response(StudentAppointmentSerializer(booking).data)
@@ -252,11 +250,18 @@ class BookingStatusUpdateView(APIView):
                 return Response({"error": "Booking transition is not available"}, status=status.HTTP_400_BAD_REQUEST)
 
             transition_method(new_status, by_user=request.user)
-            if new_status in ('cancelled_by_therapist', 'declined'):
+            if new_status == 'cancelled_by_therapist':
                 from payments.services import request_refund_if_paid
                 request_refund_if_paid(booking=booking, reason="Cancelled by therapist.")
 
-            return Response({"message": f"Booking {new_status} successfully."})
+            response = {"message": f"Booking {new_status} successfully."}
+            if new_status == "completed":
+                from payments.services import initiate_completed_booking_payout
+                payout = initiate_completed_booking_payout(booking.id)
+                if payout is not None:
+                    response["payout_status"] = payout.status
+                    response["payout_detail"] = payout.failure_reason
+            return Response(response)
         except Booking.DoesNotExist:
             return Response({"error": "Booking not found"}, status=status.HTTP_404_NOT_FOUND)
         except ValueError as error:

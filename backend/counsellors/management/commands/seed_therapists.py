@@ -25,6 +25,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2015-0451",
         "licence_expiry": date(2027, 6, 30),
+        "profile_image": "therapist_profiles/therapist-08.png",
     },
     {
         "email": "peter.kariuki@begani.test",
@@ -43,6 +44,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2018-1123",
         "licence_expiry": date(2028, 3, 15),
+        "profile_image": "therapist_profiles/therapist-09.png",
     },
     {
         "email": "aisha.mohamed@begani.test",
@@ -61,6 +63,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2016-0789",
         "licence_expiry": date(2027, 12, 1),
+        "profile_image": "therapist_profiles/therapist-10.png",
     },
     {
         "email": "daniel.otieno@begani.test",
@@ -79,6 +82,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2019-2234",
         "licence_expiry": date(2028, 5, 20),
+        "profile_image": "therapist_profiles/therapist-13.png",
     },
     {
         "email": "lucy.njeri@begani.test",
@@ -97,6 +101,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2017-0912",
         "licence_expiry": date(2027, 9, 10),
+        "profile_image": "therapist_profiles/therapist-08.png",
     },
     {
         "email": "samuel.kipchoge@begani.test",
@@ -115,6 +120,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2020-1178",
         "licence_expiry": date(2028, 11, 12),
+        "profile_image": "therapist_profiles/therapist-07.png",
     },
     {
         "email": "mercy.achieng@begani.test",
@@ -133,6 +139,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2021-0345",
         "licence_expiry": date(2029, 2, 18),
+        "profile_image": "therapist_profiles/therapist-10.png",
     },
     {
         "email": "faith.wambui@begani.test",
@@ -151,6 +158,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2018-1876",
         "licence_expiry": date(2027, 8, 4),
+        "profile_image": "therapist_profiles/therapist-08.png",
     },
     # Private therapists (paid)
     {
@@ -170,6 +178,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2014-0123",
         "licence_expiry": date(2027, 4, 30),
+        "profile_image": "therapist_profiles/therapist-01.png",
     },
     {
         "email": "beatrice.mwangi@begani.test",
@@ -188,6 +197,7 @@ THERAPISTS = [
         "reg_body": "Medical Practitioners and Dentists Council",
         "reg_number": "MPDC-2012-0456",
         "licence_expiry": date(2028, 1, 15),
+        "profile_image": "therapist_profiles/therapist-02.png",
     },
     {
         "email": "james.omondi@begani.test",
@@ -206,6 +216,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2016-0567",
         "licence_expiry": date(2027, 11, 20),
+        "profile_image": "therapist_profiles/therapist-07.png",
     },
     {
         "email": "wanjiru.kamau@begani.test",
@@ -224,6 +235,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2013-0234",
         "licence_expiry": date(2028, 2, 28),
+        "profile_image": "therapist_profiles/therapist-05.png",
     },
     {
         "email": "kevin.mutua@begani.test",
@@ -242,6 +254,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2020-0789",
         "licence_expiry": date(2028, 7, 19),
+        "profile_image": "therapist_profiles/therapist-09.png",
     },
     {
         "email": "esther.chebet@begani.test",
@@ -260,6 +273,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2015-1345",
         "licence_expiry": date(2027, 10, 30),
+        "profile_image": "therapist_profiles/therapist-01.png",
     },
     {
         "email": "brian.ochieng@begani.test",
@@ -278,6 +292,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2019-1890",
         "licence_expiry": date(2028, 4, 12),
+        "profile_image": "therapist_profiles/therapist-13.png",
     },
     {
         "email": "naomi.kiptoo@begani.test",
@@ -296,6 +311,7 @@ THERAPISTS = [
         "reg_body": "Medical Practitioners and Dentists Council",
         "reg_number": "MPDC-2015-0789",
         "licence_expiry": date(2028, 6, 30),
+        "profile_image": "therapist_profiles/therapist-05.png",
     },
     {
         "email": "cynthia.achieng@begani.test",
@@ -314,6 +330,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2017-1612",
         "licence_expiry": date(2028, 9, 15),
+        "profile_image": "therapist_profiles/therapist-10.png",
     },
     {
         "email": "david.mwanzia@begani.test",
@@ -332,6 +349,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2012-0123",
         "licence_expiry": date(2027, 5, 30),
+        "profile_image": "therapist_profiles/therapist-06.png",
     },
     {
         "email": "rose.nyambura@begani.test",
@@ -350,6 +368,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2018-1456",
         "licence_expiry": date(2028, 8, 22),
+        "profile_image": "therapist_profiles/therapist-08.png",
     },
     {
         "email": "ibrahim.yusuf@begani.test",
@@ -368,6 +387,7 @@ THERAPISTS = [
         "reg_body": "Counsellors and Psychologists Board",
         "reg_number": "CPB-2016-1789",
         "licence_expiry": date(2028, 10, 5),
+        "profile_image": "therapist_profiles/therapist-03.png",
     },
 ]
 
@@ -385,6 +405,10 @@ class Command(BaseCommand):
             email = data["email"]
 
             if User.objects.filter(email=email).exists():
+                profile = TherapistProfile.objects.filter(user__email=email).first()
+                if profile and data.get("profile_image"):
+                    profile.profile_image = data["profile_image"]
+                    profile.save(update_fields=["profile_image"])
                 self.stdout.write(self.style.WARNING(f"  skip  {email} (already exists)"))
                 skipped += 1
                 continue
@@ -411,6 +435,7 @@ class Command(BaseCommand):
                 format=data["format"],
                 location_text=data["location_text"],
                 fee_kes=data["fee_kes"],
+                profile_image=data.get("profile_image", ""),
                 status="approved",
             )
             created_profiles += 1

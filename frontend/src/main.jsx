@@ -4,6 +4,7 @@ import './index.css'
 import './design-polish.css'
 import App from './App.jsx'
 import './styles/dark-neutral.css'
+import './theme-contrast.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

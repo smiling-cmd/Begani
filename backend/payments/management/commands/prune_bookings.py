@@ -20,8 +20,8 @@ class Command(BaseCommand):
     def handle(self, *args, keep, yes, **options):
         if keep < 0:
             raise CommandError("--keep must be 0 or more.")
-        if getattr(settings, "MPESA_ENVIRONMENT", "").lower() == "production":
-            raise CommandError("Production M-Pesa payments are configured. Refusing to erase payment records.")
+        if getattr(settings, "DARAJA_ENV", "sandbox") == "production":
+            raise CommandError("Daraja is set to production. Refusing: this would erase real payment records.")
 
         past = Booking.objects.filter(starts_at__lt=timezone.now()).order_by("-starts_at", "-pk")
         keep_ids = list(past.values_list("pk", flat=True)[:keep])

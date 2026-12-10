@@ -5,14 +5,20 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import override_settings
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from bookings.models import Booking
-from payments.models import Payment, Payout
+from payments.models import Payment, Payout, TherapistPayoutAccount
 
 from .test_daraja import PaymentTestBase
 
 
-class ManualPayoutLifecycleTests(PaymentTestBase):
+class PayoutLifecycleTests(PaymentTestBase):
+    def setUp(self):
+        super().setUp()
+        self.t_client = APIClient()
+        self.t_client.force_authenticate(self.therapist.user)
+
     def make_past(self, booking):
         Booking.objects.filter(pk=booking.pk).update(starts_at=timezone.now() - timedelta(hours=1))
         booking.refresh_from_db()
@@ -22,18 +28,32 @@ class ManualPayoutLifecycleTests(PaymentTestBase):
         )
         return booking
 
-    def test_completed_paid_session_creates_a_manual_payout(self):
+    @override_settings(DARAJA_B2C_SECURITY_CREDENTIAL="")
+    def test_completed_paid_session_records_pending_payout_without_b2c_configuration(self):
         booking = self.make_past(self.booking(Booking.Status.CONFIRMED))
-        with self.captureOnCommitCallbacks(execute=True):
-            booking.transition(Booking.Status.COMPLETED)
+        TherapistPayoutAccount.objects.create(
+            therapist=self.therapist, phone="254712345678", account_name="Amina Otieno",
+        )
+        response = self.t_client.post(
+            f"/api/bookings/{booking.id}/status/",
+            {"status": "completed"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
         payout = Payout.objects.get(booking=booking)
         self.assertEqual((payout.status, payout.gross_kes, payout.net_kes), (Payout.Status.PENDING, 1000, 900))
+        self.assertIn("not configured", payout.failure_reason.lower())
 
     def test_unpaid_session_does_not_create_payout(self):
         booking = self.make_past(self.booking(Booking.Status.CONFIRMED))
         Payment.objects.filter(booking=booking).delete()
-        with self.captureOnCommitCallbacks(execute=True):
-            booking.transition(Booking.Status.COMPLETED)
+        response = self.t_client.post(
+            f"/api/bookings/{booking.id}/status/",
+            {"status": "completed"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
         self.assertFalse(Payout.objects.filter(booking=booking).exists())
 
 
@@ -66,7 +86,7 @@ class PruneBookingsTests(PaymentTestBase):
         self.run_cmd("--keep", "0", "--yes")
         self.assertEqual(list(Booking.objects.values_list("pk", flat=True)), [future.pk])
 
-    @override_settings(MPESA_ENVIRONMENT="production")
+    @override_settings(DARAJA_ENV="production")
     def test_refuses_with_production_m_pesa_configured(self):
         with self.assertRaises(CommandError):
             self.run_cmd("--yes")

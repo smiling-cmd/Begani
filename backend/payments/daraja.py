@@ -1,170 +1,251 @@
-"""Safaricom Daraja client for M-Pesa STK Push and transaction queries."""
+"""Safaricom Daraja client: M-Pesa STK Push (the pay prompt that appears on the student's phone).
+
+Setup (see .env.example): DARAJA_ENV, DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, DARAJA_SHORTCODE,
+DARAJA_PASSKEY, DARAJA_TRANSACTION_TYPE and, for a Till, DARAJA_PARTY_B.
+"""
 import base64
-import hashlib
-import hmac
 import re
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-from zoneinfo import ZoneInfo
+import time
+from urllib.parse import urlsplit
 
 import requests
 from django.conf import settings
-from django.core.cache import cache
-from django.utils import timezone
+
+SANDBOX_URL = "https://sandbox.safaricom.co.ke"
+PRODUCTION_URL = "https://api.safaricom.co.ke"
+PAYBILL = "CustomerPayBillOnline"
+TILL = "CustomerBuyGoodsOnline"
+
+# Daraja answers an STK query with this error while the customer is still looking at the prompt.
+STILL_PROCESSING = "500.001.1001"
+
+_token = {"value": "", "expires": 0.0}
 
 
 class DarajaError(Exception):
     pass
 
 
+class DarajaRejected(DarajaError):
+    """Daraja explicitly refused a request; it is safe to retry after resolving the cause."""
+
+
 class DarajaNotConfigured(DarajaError):
     pass
 
 
+def oauth_configured():
+    return bool(settings.DARAJA_CONSUMER_KEY and settings.DARAJA_CONSUMER_SECRET)
+
+
+def configured():
+    return bool(oauth_configured() and settings.DARAJA_SHORTCODE and settings.DARAJA_PASSKEY)
+
+
+def _valid_b2c_callback_url(url, secret):
+    try:
+        parsed = urlsplit(url)
+        hostname = (parsed.hostname or "").lower()
+    except ValueError:
+        return False
+    return bool(
+        parsed.scheme == "https"
+        and hostname
+        and hostname not in {"your-backend", "example.com", "mydomain.com"}
+        and not hostname.endswith(".example")
+        and secret in parsed.path
+    )
+
+
+def b2c_configured():
+    callback_secret = settings.DARAJA_CALLBACK_SECRET.strip()
+    if not callback_secret or callback_secret.lower() in {"change-me", "the-secret"}:
+        return False
+    return bool(
+        oauth_configured()
+        and settings.DARAJA_SHORTCODE
+        and settings.DARAJA_B2C_INITIATOR_NAME
+        and settings.DARAJA_B2C_SECURITY_CREDENTIAL
+        and _valid_b2c_callback_url(settings.DARAJA_B2C_RESULT_URL, callback_secret)
+        and _valid_b2c_callback_url(settings.DARAJA_B2C_TIMEOUT_URL, callback_secret)
+    )
+
+
 def base_url():
-    environment = settings.MPESA_ENVIRONMENT.strip().lower()
-    if environment == "sandbox":
-        return "https://sandbox.safaricom.co.ke"
-    if environment == "production":
-        return "https://api.safaricom.co.ke"
-    raise DarajaNotConfigured("Set MPESA_ENVIRONMENT to sandbox or production.")
+    return PRODUCTION_URL if settings.DARAJA_ENV == "production" else SANDBOX_URL
 
 
 def normalize_phone(raw):
-    """Return +2547XXXXXXXX / +2541XXXXXXXX or None."""
+    """Return +2547XXXXXXXX / +2541XXXXXXXX, or None if it isn't a Safaricom-style number."""
     digits = re.sub(r"[\s\-()]", "", raw or "")
-    if digits.startswith("+"):
-        digits = digits[1:]
+    digits = digits.removeprefix("+")
     if digits.startswith("0") and len(digits) == 10:
         digits = "254" + digits[1:]
     elif len(digits) == 9 and digits[0] in "71":
         digits = "254" + digits
-    if re.fullmatch(r"254[71]\d{8}", digits):
-        return "+" + digits
-    return None
+    return "+" + digits if re.fullmatch(r"254[71]\d{8}", digits) else None
 
 
-def _credentials():
-    key = settings.MPESA_CONSUMER_KEY
-    secret = settings.MPESA_CONSUMER_SECRET
-    if not key or not secret:
-        raise DarajaNotConfigured("M-Pesa payments are not configured.")
-    return key, secret
+def mask_phone(phone):
+    return phone[:5] + "****" + phone[-3:]
 
 
 def get_token():
-    key, secret = _credentials()
-    cache_key = "daraja_token_" + hashlib.sha256(f"{key}:{secret}".encode()).hexdigest()
-    token = cache.get(cache_key)
-    if token:
-        return token
+    if not oauth_configured():
+        raise DarajaNotConfigured("Payments are not configured.")
+    if _token["value"] and time.time() < _token["expires"]:
+        return _token["value"]
     try:
-        response = requests.get(
+        resp = requests.get(
             base_url() + "/oauth/v1/generate?grant_type=client_credentials",
-            auth=(key, secret),
-            timeout=20,
+            auth=(settings.DARAJA_CONSUMER_KEY, settings.DARAJA_CONSUMER_SECRET), timeout=20,
         )
-        body = response.json()
-    except (requests.RequestException, ValueError) as exc:
-        raise DarajaError("Could not reach the M-Pesa payment service.") from exc
-    if not response.ok or not isinstance(body, dict) or not body.get("access_token"):
-        raise DarajaError("Could not authenticate with the M-Pesa payment service.")
-    token = body["access_token"]
-    try:
-        expires_in = int(body.get("expires_in", 3600))
-    except (TypeError, ValueError):
-        expires_in = 3600
-    cache.set(cache_key, token, timeout=max(expires_in - 60, 1))
+        data = resp.json()
+        token = data["access_token"]
+    except (requests.RequestException, ValueError, KeyError) as exc:
+        raise DarajaError("Could not sign in to M-Pesa. Check the consumer key and secret.") from exc
+    _token.update(value=token, expires=time.time() + max(int(data.get("expires_in", 3599)) - 60, 60))
     return token
 
 
-def _request(method, path, **kwargs):
-    headers = kwargs.pop("headers", {})
-    headers["Authorization"] = f"Bearer {get_token()}"
-    headers.setdefault("Content-Type", "application/json")
+def _timestamp():
+    return time.strftime("%Y%m%d%H%M%S", time.localtime())
+
+
+def _password(timestamp):
+    raw = f"{settings.DARAJA_SHORTCODE}{settings.DARAJA_PASSKEY}{timestamp}"
+    return base64.b64encode(raw.encode()).decode()
+
+
+def _post(path, payload):
     try:
-        response = requests.request(
-            method, base_url() + path, headers=headers, timeout=20, **kwargs
-        )
-        body = response.json()
+        resp = requests.post(base_url() + path, json=payload, headers={"Authorization": f"Bearer {get_token()}"}, timeout=25)
+        body = resp.json()
     except (requests.RequestException, ValueError) as exc:
-        raise DarajaError("Could not reach the M-Pesa payment service.") from exc
-    if not isinstance(body, dict):
-        raise DarajaError("Unexpected response from the M-Pesa payment service.")
-    if not response.ok or body.get("errorMessage"):
-        raise DarajaError(body.get("errorMessage") or "M-Pesa payment request failed.")
-    return body
+        raise DarajaError("Could not reach M-Pesa. Please try again.") from exc
+    return body if isinstance(body, dict) else {}
 
 
-def callback_url():
-    url = settings.MPESA_CALLBACK_URL.strip()
-    token = settings.MPESA_CALLBACK_TOKEN
-    if not url or not token:
-        raise DarajaNotConfigured("Set the public M-Pesa callback URL and callback token.")
-    parts = urlsplit(url)
-    query = dict(parse_qsl(parts.query, keep_blank_values=True))
-    query["token"] = token
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
-
-
-def valid_callback_token(token):
-    expected = settings.MPESA_CALLBACK_TOKEN
-    return bool(expected and token and hmac.compare_digest(expected, token))
-
-
-def stk_push(*, phone, amount_kes):
-    shortcode = settings.MPESA_SHORTCODE
-    passkey = settings.MPESA_PASSKEY
-    if not shortcode or not passkey:
-        raise DarajaNotConfigured("M-Pesa payments are not configured.")
-
-    timestamp = timezone.localtime(
-        timezone.now(), ZoneInfo("Africa/Nairobi")
-    ).strftime("%Y%m%d%H%M%S")
-    password = base64.b64encode(f"{shortcode}{passkey}{timestamp}".encode()).decode()
-    phone_number = phone.lstrip("+")
-    body = _request(
-        "POST",
-        "/mpesa/stkpush/v1/processrequest",
-        json={
-            "BusinessShortCode": shortcode,
-            "Password": password,
-            "Timestamp": timestamp,
-            "TransactionType": "CustomerPayBillOnline",
-            "Amount": int(amount_kes),
-            "PartyA": phone_number,
-            "PartyB": shortcode,
-            "PhoneNumber": phone_number,
-            "CallBackURL": callback_url(),
-            "AccountReference": settings.MPESA_ACCOUNT_REFERENCE[:12],
-            "TransactionDesc": settings.MPESA_TRANSACTION_DESC[:13],
-        },
-    )
+def stk_push(*, phone, amount_kes, reference, description="Begani"):
+    """Send the prompt. `phone` is +2547... or 2547...; returns the checkout and merchant request ids."""
+    timestamp = _timestamp()
+    till = settings.DARAJA_TRANSACTION_TYPE == TILL
+    body = _post("/mpesa/stkpush/v1/processrequest", {
+        "BusinessShortCode": settings.DARAJA_SHORTCODE,
+        "Password": _password(timestamp),
+        "Timestamp": timestamp,
+        "TransactionType": TILL if till else PAYBILL,
+        "Amount": int(amount_kes),
+        "PartyA": phone.lstrip("+"),
+        "PartyB": settings.DARAJA_PARTY_B or settings.DARAJA_SHORTCODE,
+        "PhoneNumber": phone.lstrip("+"),
+        "CallBackURL": settings.DARAJA_CALLBACK_URL,
+        "AccountReference": reference[:12],
+        "TransactionDesc": description[:13],
+    })
     if str(body.get("ResponseCode")) != "0":
-        raise DarajaError(body.get("ResponseDescription") or "Could not start the M-Pesa prompt.")
-    if not body.get("CheckoutRequestID") or not body.get("MerchantRequestID"):
-        raise DarajaError("M-Pesa did not return a checkout request ID.")
-    return body
+        raise DarajaError(body.get("errorMessage") or body.get("ResponseDescription") or "M-Pesa could not send the prompt.")
+    return {
+        "checkout_request_id": body["CheckoutRequestID"],
+        "merchant_request_id": body.get("MerchantRequestID", ""),
+        "message": body.get("CustomerMessage", ""),
+    }
+
+
+def b2c_payment(*, phone, amount_kes, reference, remarks="Therapist payout"):
+    """Send an outbound B2C payment; sandbox transfers use KES 1 for demo safety."""
+    if not b2c_configured():
+        raise DarajaNotConfigured("Automatic M-Pesa payouts are not configured.")
+    normalized = normalize_phone(phone)
+    if not normalized:
+        raise DarajaRejected("The therapist's payout number is invalid.")
+    if int(amount_kes) <= 0:
+        raise DarajaRejected("The payout amount must be greater than zero.")
+    if settings.DARAJA_B2C_COMMAND_ID not in ("BusinessPayment", "SalaryPayment", "PromotionPayment"):
+        raise DarajaRejected("The configured B2C command is invalid.")
+
+    body = _post("/mpesa/b2c/v1/paymentrequest", {
+        "InitiatorName": settings.DARAJA_B2C_INITIATOR_NAME,
+        "SecurityCredential": settings.DARAJA_B2C_SECURITY_CREDENTIAL,
+        "CommandID": settings.DARAJA_B2C_COMMAND_ID,
+        "Amount": 1 if settings.DARAJA_ENV == "sandbox" else int(amount_kes),
+        "PartyA": settings.DARAJA_SHORTCODE,
+        "PartyB": normalized.lstrip("+"),
+        "Remarks": remarks[:100],
+        "QueueTimeOutURL": settings.DARAJA_B2C_TIMEOUT_URL,
+        "ResultURL": settings.DARAJA_B2C_RESULT_URL,
+        "Occasion": reference[:100],
+    })
+    if str(body.get("ResponseCode")) != "0":
+        raise DarajaRejected(body.get("errorMessage") or body.get("ResponseDescription") or "M-Pesa could not accept the payout.")
+    if not body.get("ConversationID"):
+        raise DarajaError("M-Pesa accepted the payout without a conversation ID. Verify its status before retrying.")
+    return {
+        "conversation_id": body["ConversationID"],
+        "originator_conversation_id": body.get("OriginatorConversationID", ""),
+    }
 
 
 def stk_query(checkout_request_id):
-    shortcode = settings.MPESA_SHORTCODE
-    passkey = settings.MPESA_PASSKEY
-    if not shortcode or not passkey:
-        raise DarajaNotConfigured("M-Pesa payments are not configured.")
-    timestamp = timezone.localtime(
-        timezone.now(), ZoneInfo("Africa/Nairobi")
-    ).strftime("%Y%m%d%H%M%S")
-    password = base64.b64encode(f"{shortcode}{passkey}{timestamp}".encode()).decode()
-    body = _request(
-        "POST",
-        "/mpesa/stkpushquery/v1/query",
-        json={
-            "BusinessShortCode": shortcode,
-            "Password": password,
-            "Timestamp": timestamp,
-            "CheckoutRequestID": checkout_request_id,
-        },
-    )
-    if str(body.get("ResponseCode")) != "0":
-        raise DarajaError(body.get("ResponseDescription") or "Could not check the M-Pesa payment.")
-    return body
+    """Ask Daraja how a prompt ended. Returns {'state': 'pending'|'success'|'failed', 'code', 'description'}.
+
+    This is the fallback when Safaricom's callback can't reach us (for example on localhost).
+    """
+    timestamp = _timestamp()
+    body = _post("/mpesa/stkpushquery/v1/query", {
+        "BusinessShortCode": settings.DARAJA_SHORTCODE,
+        "Password": _password(timestamp),
+        "Timestamp": timestamp,
+        "CheckoutRequestID": checkout_request_id,
+    })
+    if body.get("errorCode") == STILL_PROCESSING or "ResultCode" not in body:
+        return {"state": "pending", "code": "", "description": body.get("errorMessage", "")}
+    code = str(body["ResultCode"])
+    description = str(body.get("ResultDesc", ""))
+    if code == "4999" and "still under processing" in description.lower():
+        return {"state": "pending", "code": code, "description": description}
+    return {"state": "success" if code == "0" else "failed", "code": code, "description": description}
+
+
+def parse_callback(payload):
+    """Read Safaricom's callback JSON. Returns a dict, or None if it isn't a callback."""
+    try:
+        cb = payload["Body"]["stkCallback"]
+        result = {
+            "checkout_request_id": cb["CheckoutRequestID"],
+            "merchant_request_id": cb.get("MerchantRequestID", ""),
+            "code": str(cb["ResultCode"]),
+            "description": str(cb.get("ResultDesc", "")),
+            "amount": None, "receipt": "", "phone": "",
+        }
+    except (KeyError, TypeError):
+        return None
+    for item in (cb.get("CallbackMetadata") or {}).get("Item", []):
+        name, value = item.get("Name"), item.get("Value")
+        if name == "Amount":
+            result["amount"] = value
+        elif name == "MpesaReceiptNumber":
+            result["receipt"] = str(value)
+        elif name == "PhoneNumber":
+            result["phone"] = str(value)
+    return result
+
+
+def parse_b2c_result(payload):
+    """Read Daraja's B2C result or queue-timeout callback."""
+    try:
+        result = payload["Result"]
+        parsed = {
+            "conversation_id": str(result["ConversationID"]),
+            "code": str(result["ResultCode"]),
+            "description": str(result.get("ResultDesc", "")),
+            "receipt": "",
+        }
+    except (KeyError, TypeError):
+        return None
+    parameters = (result.get("ResultParameters") or {}).get("ResultParameter", [])
+    for parameter in parameters:
+        if parameter.get("Key") == "TransactionReceipt":
+            parsed["receipt"] = str(parameter.get("Value") or "")
+            break
+    return parsed

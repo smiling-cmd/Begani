@@ -28,39 +28,6 @@ class AdminUserTests(APITestCase):
         self.assertIn("email", r.data)
         self.assertIn("phone", r.data)
 
-    def test_admin_can_change_student_alias(self):
-        r = self.client.patch(
-            f"/api/admin/users/{self.stu.pk}/",
-            {"alias": "Red Panda"},
-            format="json",
-        )
-        self.assertEqual(r.status_code, 400)
-        self.assertIn("alias", r.data)
-
-        r = self.client.patch(
-            f"/api/admin/users/{self.stu.pk}/",
-            {"alias": "Red.Panda"},
-            format="json",
-        )
-        self.assertEqual(r.status_code, 200, r.data)
-        self.stu.student_profile.refresh_from_db()
-        self.assertEqual(self.stu.student_profile.alias, "Red.Panda")
-        self.assertEqual(r.data["alias"], "Red.Panda")
-
-    def test_editing_counsellor_does_not_require_alias(self):
-        therapist_user = User.objects.create_user(
-            email="therapist@example.com",
-            password="p",
-            role=User.Role.THERAPIST,
-            is_active=True,
-        )
-        r = self.client.patch(
-            f"/api/admin/users/{therapist_user.pk}/",
-            {"full_name": "Amina Otieno", "phone": "0712345678", "email": "therapist@example.com"},
-            format="json",
-        )
-        self.assertEqual(r.status_code, 200, r.data)
-
     def test_deactivate_and_cannot_touch_admins(self):
         r = self.client.post(f"/api/admin/users/{self.stu.pk}/active/", {"is_active": False}, format="json")
         self.assertFalse(r.data["is_active"])
@@ -70,3 +37,39 @@ class AdminUserTests(APITestCase):
         c = APIClient()
         c.force_authenticate(self.stu)
         self.assertEqual(c.get("/api/admin/users/").status_code, 403)
+
+
+class AdminCounsellorCreateTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(email="a@x.com", password="p", role=User.Role.ADMIN, is_active=True)
+        self.client.force_authenticate(self.admin)
+
+    def test_create_counsellor_sends_invite(self):
+        from django.core import mail
+        r = self.client.post("/api/admin/users/counsellors/", {
+            "email": "Dr@X.com", "full_name": "Amina Otieno", "phone": "0712345678", "fee_kes": 1500, "type": "private",
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        user = User.objects.get(email="dr@x.com")
+        self.assertTrue(user.is_active and not user.has_usable_password())
+        self.assertEqual(user.therapist_profile.status, "approved")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("/reset-password/", mail.outbox[0].body)
+
+    def test_validation(self):
+        r = self.client.post("/api/admin/users/counsellors/", {"email": "bad", "type": "private"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        for k in ("email", "full_name", "fee_kes"):
+            self.assertIn(k, r.data)
+
+
+class RunJobsEndpointTests(APITestCase):
+    def test_needs_the_secret(self):
+        from django.test import override_settings
+        with override_settings(CRON_SECRET=""):
+            self.assertEqual(self.client.post("/api/admin/jobs/run/", HTTP_AUTHORIZATION="Bearer ").status_code, 404)
+        with override_settings(CRON_SECRET="s3cret"):
+            self.assertEqual(self.client.post("/api/admin/jobs/run/", HTTP_AUTHORIZATION="Bearer wrong").status_code, 404)
+            ok = self.client.post("/api/admin/jobs/run/", HTTP_AUTHORIZATION="Bearer s3cret")
+            self.assertEqual(ok.status_code, 200)
+            self.assertIn("booking_requests", ok.data)

@@ -6,8 +6,9 @@ import { getErrorMessage } from '../components/admin/adminHelpers';
 import { ConfirmDialog, StatusChip } from '../components/admin/AdminUi';
 import { SkeletonList } from '../components/Skeleton';
 
-const TABS = [['refunds', 'Refunds to send'], ['payouts', 'Counsellor payouts']];
+const TABS = [['received', 'Payments received'], ['refunds', 'Refunds to send'], ['payouts', 'Counsellor payouts']];
 const FILTERS = {
+  received: [['all', 'All payments'], ['session', 'Therapist bookings'], ['activity', 'Activity payments']],
   refunds: [['pending', 'To send'], ['succeeded', 'Sent'], ['all', 'All']],
   payouts: [['pending', 'To pay'], ['paid', 'Paid'], ['all', 'All']],
 };
@@ -16,8 +17,8 @@ const money = (n) => `KES ${Number(n || 0).toLocaleString()}`;
 const formatWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Nairobi' }) : '');
 
 export default function AdminPayments() {
-  const [tab, setTab] = useState('refunds');
-  const [filter, setFilter] = useState('pending');
+  const [tab, setTab] = useState('received');
+  const [filter, setFilter] = useState('all');
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -27,10 +28,12 @@ export default function AdminPayments() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [retryingPayoutId, setRetryingPayoutId] = useState('');
 
   const load = useCallback(async (which, status) => {
     try {
-      const { data } = await api.get(`/api/payments/admin/${which}/`, { params: { status } });
+      const params = which === 'received' ? { kind: status } : { status };
+      const { data } = await api.get(`/api/payments/admin/${which}/`, { params });
       setRows(Array.isArray(data) ? data : []);
       setError('');
     } catch (requestError) {
@@ -45,11 +48,17 @@ export default function AdminPayments() {
     void load(tab, filter);
   }, [load, tab, filter]);
 
+  useEffect(() => {
+    if (tab !== 'received' && tab !== 'payouts') return undefined;
+    const interval = window.setInterval(() => { void load(tab, filter); }, 30000);
+    return () => window.clearInterval(interval);
+  }, [filter, load, tab]);
+
   const switchTab = (value) => {
     setLoading(true);
     setNotice('');
     setRows([]);
-    setFilter('pending');
+    setFilter(value === 'received' ? 'all' : 'pending');
     setTab(value);
   };
 
@@ -84,7 +93,23 @@ export default function AdminPayments() {
     }
   };
 
+  const retryPayout = async (row) => {
+    setRetryingPayoutId(row.id);
+    setError('');
+    setNotice('');
+    try {
+      const { data } = await api.post(`/api/payments/admin/payouts/${row.id}/retry/`);
+      setNotice(data.failure_reason || (data.status === 'processing' ? 'Automatic payout started. Waiting for Safaricom confirmation.' : 'Payout retry submitted.'));
+      await load(tab, filter);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Could not retry this payout.'));
+    } finally {
+      setRetryingPayoutId('');
+    }
+  };
+
   const isRefunds = tab === 'refunds';
+  const isReceived = tab === 'received';
 
   return (
     <div className="app-shell">
@@ -93,7 +118,7 @@ export default function AdminPayments() {
         <header className="page-heading">
           <div className="eyebrow"><Wallet size={16} /> Money</div>
           <h1>Payments</h1>
-          <p>Students pay into the university Paybill. Send refunds and counsellor payouts from it by M-Pesa, then record the confirmation code here so everyone is told.</p>
+          <p>Verified payments appear here automatically. Therapist payouts start after a completed session and are confirmed by Safaricom.</p>
         </header>
 
         <section className="panel admin-content-panel is-wide">
@@ -103,7 +128,7 @@ export default function AdminPayments() {
                 <button key={value} type="button" className="ap-filter" aria-pressed={tab === value} onClick={() => switchTab(value)}>{label}</button>
               ))}
             </div>
-            <div className="ap-filters" role="group" aria-label="Filter">
+            <div className="ap-filters" role="group" aria-label={isReceived ? 'Filter payments' : 'Filter'}>
               {FILTERS[tab].map(([value, label]) => (
                 <button key={value} type="button" className="ap-filter" aria-pressed={filter === value} onClick={() => chooseFilter(value)}>{label}</button>
               ))}
@@ -113,10 +138,22 @@ export default function AdminPayments() {
           {notice && <p className="form-message success" role="status">{notice}</p>}
 
           {loading ? <SkeletonList label="Loading" rows={3} /> : rows.length === 0 ? (
-            <p className="ap-empty">{filter === 'pending' ? 'Nothing to do here.' : 'Nothing found.'}</p>
+            <p className="ap-empty">{isReceived ? 'No confirmed payments yet.' : filter === 'pending' ? 'Nothing to do here.' : 'Nothing found.'}</p>
           ) : (
             <ul className="ap-list">
-              {rows.map((row) => (isRefunds ? (
+              {rows.map((row) => (isReceived ? (
+                <li className="ap-row" key={row.id}>
+                  <div className="ap-row-main">
+                    <h3>{row.student_alias} · {row.kind === 'session' ? 'Session payment' : 'Activity payment'} <StatusChip status="paid" /></h3>
+                    <p>{row.subject}</p>
+                    <div className="ap-meta">
+                      <span>Fee {money(row.fee_kes)}</span>
+                      <span>Confirmed {formatWhen(row.paid_at)}</span>
+                      {row.receipt && <span>Receipt {row.receipt}</span>}
+                    </div>
+                  </div>
+                </li>
+              ) : isRefunds ? (
                 <li className="ap-row" key={row.id}>
                   <div className="ap-row-main">
                     <h3>{money(row.amount)} to {row.student_alias} <StatusChip status={row.status} /></h3>
@@ -147,10 +184,24 @@ export default function AdminPayments() {
                       {row.has_account ? <span>{row.account_name} · {row.phone}</span> : <span>No M-Pesa number saved yet</span>}
                       {row.mpesa_reference && <span>Code {row.mpesa_reference}</span>}
                     </div>
+                    {row.failure_reason && <p className="form-message error" role="status">{row.failure_reason}</p>}
                   </div>
                   {row.status !== 'paid' && (
                     <div className="ap-row-actions">
-                      <button type="button" className="button ap-small" disabled={!row.has_account} onClick={() => open(row)}>Mark as paid</button>
+                      {['pending', 'failed'].includes(row.status) && (
+                        <button
+                          type="button"
+                          className="button button-secondary ap-small"
+                          disabled={!row.has_account || retryingPayoutId === row.id}
+                          onClick={() => retryPayout(row)}
+                        >
+                          {retryingPayoutId === row.id ? 'Starting…' : 'Retry automatic payout'}
+                        </button>
+                      )}
+                      {row.can_reconcile && <button type="button" className="button ap-small" onClick={() => open(row)}>Reconcile payout</button>}
+                      {!['processing', 'awaiting_otp'].includes(row.status) && (
+                        <button type="button" className="button ap-small" onClick={() => open(row)}>Record manual payout</button>
+                      )}
                     </div>
                   )}
                 </li>
@@ -172,7 +223,9 @@ export default function AdminPayments() {
           <p>
             {isRefunds
               ? `Send ${money(action.amount)} to ${action.phone || action.phone_masked} from the Paybill, then enter the M-Pesa confirmation code.`
-              : `Send ${money(action.net_kes)} to ${action.account_name} (${action.phone}) from the Paybill, then enter the M-Pesa confirmation code.`}
+              : action.status === 'processing'
+                ? `First verify the automatic transfer with Safaricom. If it succeeded, enter its M-Pesa receipt here. Do not send another payment.`
+                : `Only use this for a payout you sent manually. Send ${money(action.net_kes)} to ${action.account_name} (${action.phone}), then enter the M-Pesa confirmation code.`}
           </p>
           <label className="admin-form-field">
             <span>M-Pesa confirmation code</span>

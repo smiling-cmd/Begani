@@ -5,6 +5,7 @@ import { Clock3, Globe2, HeartHandshake, MapPin, MessageCircle, Phone, Search, S
 import Sidebar from '../components/Sidebar';
 import { Link, useNavigate } from 'react-router-dom';
 import studentsPhoto from '../assets/physical .jpeg';
+import { resolveTherapistPhoto } from '../utils/therapistPhotos';
 import './FindSupport.css';
 
 const FORMAT_FILTERS = [
@@ -169,7 +170,9 @@ export default function FindSupport() {
                 return (
                   <article className="fs-card" key={therapist.id} style={{ '--hue': hue }}>
                     <div className="fs-card-head">
-                      <div className="fs-avatar" aria-hidden="true">{initials(therapist.display_name)}</div>
+                      {therapist.profile_image
+                        ? <img className="fs-avatar fs-avatar-photo" src={resolveTherapistPhoto(therapist.profile_image)} alt={therapist.display_name} />
+                        : <div className="fs-avatar" aria-hidden="true">{initials(therapist.display_name)}</div>}
                       <div className="fs-card-who">
                         <h2>{therapist.display_name}</h2>
                         <p>{therapist.title || (isSchool ? 'School counsellor' : 'Therapist')}</p>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api';
-import { CalendarPlus, Mountain, Pencil } from 'lucide-react';
+import { CalendarPlus, Mountain, Pencil, UsersRound } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import { getErrorMessage } from '../components/admin/adminHelpers';
 import { ConfirmDialog, Modal, StatusChip } from '../components/admin/AdminUi';
@@ -11,7 +11,7 @@ const TYPES = [
   ['group_talk', 'Group talk'], ['mindfulness', 'Mindfulness'], ['picnic', 'Picnic'], ['trip', 'Wellbeing trip'], ['other', 'Other'],
 ];
 
-const emptyForm = { title: '', type: 'group_talk', description: '', starts_at: '', duration_value: '1', duration_unit: 'hours', location_text: '', capacity: '20', fee_kes: '0' };
+const emptyForm = { title: '', type: 'group_talk', description: '', starts_at: '', duration_minutes: '60', location_text: '', capacity: '20', fee_kes: '0' };
 
 const toLocalInput = (iso) => {
   const date = new Date(iso);
@@ -23,30 +23,10 @@ const formatWhen = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'sh
 
 function ActivityForm({ activity, onClose, onSaved }) {
   const editing = Boolean(activity);
-  const [form, setForm] = useState(() => {
-    if (!activity) return emptyForm;
-    const minutes = activity.duration_minutes;
-    let duration_value = String(minutes);
-    let duration_unit = 'minutes';
-    if (minutes % 1440 === 0) {
-      duration_value = String(minutes / 1440);
-      duration_unit = 'days';
-    } else if (minutes % 60 === 0) {
-      duration_value = String(minutes / 60);
-      duration_unit = 'hours';
-    }
-    return {
-      title: activity.title,
-      type: activity.type,
-      description: activity.description || '',
-      starts_at: toLocalInput(activity.starts_at),
-      duration_value,
-      duration_unit,
-      location_text: activity.location_text,
-      capacity: String(activity.capacity),
-      fee_kes: String(activity.fee_kes),
-    };
-  });
+  const [form, setForm] = useState(() => (activity ? {
+    title: activity.title, type: activity.type, description: activity.description || '', starts_at: toLocalInput(activity.starts_at),
+    duration_minutes: String(activity.duration_minutes), location_text: activity.location_text, capacity: String(activity.capacity), fee_kes: String(activity.fee_kes),
+  } : emptyForm));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -65,22 +45,9 @@ function ActivityForm({ activity, onClose, onSaved }) {
     }
     setSaving(true);
     setError('');
-    const unitMinutes = form.duration_unit === 'days' ? 1440 : form.duration_unit === 'hours' ? 60 : 1;
-    const durationMinutes = Number(form.duration_value) * unitMinutes;
-    if (!Number.isInteger(durationMinutes) || durationMinutes < 1) {
-      setError('Choose a valid duration.');
-      setSaving(false);
-      return;
-    }
     const payload = {
-      title: form.title,
-      type: form.type,
-      description: form.description,
-      starts_at: start.toISOString(),
-      duration_minutes: durationMinutes,
-      location_text: form.location_text,
-      capacity: Number(form.capacity),
-      fee_kes: Number(form.fee_kes),
+      ...form, starts_at: start.toISOString(), duration_minutes: Number(form.duration_minutes),
+      capacity: Number(form.capacity), fee_kes: Number(form.fee_kes),
     };
     try {
       if (editing) await api.patch(`/api/activities/admin/${activity.id}/`, payload);
@@ -108,16 +75,8 @@ function ActivityForm({ activity, onClose, onSaved }) {
         <label className="admin-form-field"><span>Location</span>
           <input name="location_text" value={form.location_text} onChange={update} maxLength={255} required /></label>
         <div className="ap-grid">
-          <label className="admin-form-field"><span>Duration</span>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 110px', gap: 8 }}>
-            <input name="duration_value" type="number" min="1" step="1" value={form.duration_value} onChange={update} required />
-            <select name="duration_unit" value={form.duration_unit} onChange={update}>
-              <option value="minutes">Minutes</option>
-              <option value="hours">Hours</option>
-              <option value="days">Days</option>
-            </select>
-          </div>
-          </label>
+          <label className="admin-form-field"><span>Duration (minutes)</span>
+            <input name="duration_minutes" type="number" min="1" value={form.duration_minutes} onChange={update} required /></label>
           <label className="admin-form-field"><span>Capacity</span>
             <input name="capacity" type="number" min="1" value={form.capacity} onChange={update} required /></label>
           <label className="admin-form-field"><span>Fee (KES, 0 = free)</span>
@@ -133,6 +92,49 @@ function ActivityForm({ activity, onClose, onSaved }) {
   );
 }
 
+function ActivityRoster({ activity, onClose }) {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    api.get(`/api/activities/admin/${activity.id}/registrations/`)
+      .then(({ data }) => { if (active) setRows(Array.isArray(data) ? data : []); })
+      .catch((requestError) => { if (active) setError(getErrorMessage(requestError, 'Could not load attendees.')); });
+    return () => { active = false; };
+  }, [activity.id, retry]);
+
+  return (
+    <Modal title={`Attendees · ${activity.title}`} onClose={onClose} wide>
+      {rows === null && !error && <SkeletonList label="Loading attendees" rows={3} />}
+      {error && (
+        <div>
+          <p className="form-message error" role="alert">{error}</p>
+          <button type="button" className="button button-secondary ap-small" onClick={() => { setRows(null); setError(''); setRetry((count) => count + 1); }}>Try again</button>
+        </div>
+      )}
+      {rows?.length === 0 && <p className="ap-empty">No one has registered for this activity yet.</p>}
+      {rows?.length > 0 && (
+        <ul className="ap-list">
+          {rows.map((row) => (
+            <li className="ap-row" key={row.id}>
+              <div className="ap-row-main">
+                <h3>{row.student_alias} <StatusChip status={row.status} /></h3>
+                <div className="ap-meta">
+                  <span>{row.fee_kes > 0 ? `Fee KES ${Number(row.fee_kes).toLocaleString()}` : 'Free activity'}</span>
+                  <span>Payment {row.payment_status}</span>
+                  <span>Registered {formatWhen(row.registered_at)}</span>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
 export default function AdminActivities() {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -140,6 +142,7 @@ export default function AdminActivities() {
   const [notice, setNotice] = useState('');
   const [view, setView] = useState('upcoming');
   const [form, setForm] = useState(null); // { activity } | {} for new
+  const [rosterActivity, setRosterActivity] = useState(null);
   const [confirm, setConfirm] = useState(null); // { kind: 'cancel' | 'delete', activity }
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [confirmError, setConfirmError] = useState('');
@@ -200,7 +203,7 @@ export default function AdminActivities() {
         <header className="page-heading">
           <div className="eyebrow"><Mountain size={16} /> Community programming</div>
           <h1>Manage Activities</h1>
-          <p>Schedule events for students, edit details, or cancel and remove them.</p>
+          <p>Schedule events, manage attendees and review paid or free registrations.</p>
         </header>
 
         <section className="panel admin-content-panel is-wide">
@@ -229,6 +232,9 @@ export default function AdminActivities() {
                     </div>
                   </div>
                   <div className="ap-row-actions">
+                    <button type="button" className="button button-secondary ap-small" onClick={() => setRosterActivity(activity)}>
+                      <UsersRound size={14} /> Attendees ({activity.taken})
+                    </button>
                     <button type="button" className="button button-secondary ap-small" onClick={() => setForm({ activity })}><Pencil size={14} /> Edit</button>
                     {activity.status === 'published' && !isPast(activity) && (
                       <button type="button" className="button button-secondary ap-small" onClick={() => { setConfirmError(''); setConfirm({ kind: 'cancel', activity }); }}>Cancel activity</button>
@@ -245,6 +251,7 @@ export default function AdminActivities() {
       </main>
 
       {form && <ActivityForm activity={form.activity} onClose={() => setForm(null)} onSaved={onSaved} />}
+      {rosterActivity && <ActivityRoster activity={rosterActivity} onClose={() => setRosterActivity(null)} />}
 
       {confirm && (
         <ConfirmDialog

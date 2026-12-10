@@ -1,14 +1,21 @@
+import hmac
 from decimal import Decimal
 
 from django.conf import settings
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.throttles import PaymentStartThrottle
+from activities.models import ActivityRegistration
 from bookings.models import Booking
 from counsellors.models import TherapistProfile
+
+from . import daraja, services
+from .models import Payment, TherapistPayoutAccount
 
 
 class TherapistEarningsView(APIView):
@@ -77,6 +84,9 @@ class TherapistEarningsView(APIView):
                     "commission_kes": commission,
                     "net_kes": net,
                     "status": payout_status,
+                    "mpesa_reference": payout.mpesa_reference if payout else "",
+                    "paid_at": payout.paid_at if payout else None,
+                    "failure_reason": payout.failure_reason if payout else "",
                 }
             )
 
@@ -95,22 +105,7 @@ class TherapistEarningsView(APIView):
         )
 
 
-# ---- Daraja payments ---------------------------------------------------
-
-import json  # noqa: E402
-
-from django.shortcuts import get_object_or_404  # noqa: E402
-from rest_framework import status as http  # noqa: E402
-from rest_framework.permissions import AllowAny, IsAuthenticated as _IsAuth  # noqa: E402
-from rest_framework.response import Response as _Resp  # noqa: E402
-from rest_framework.views import APIView as _APIView  # noqa: E402
-
-from accounts.throttles import PaymentStartThrottle  # noqa: E402
-from activities.models import ActivityRegistration  # noqa: E402
-
-from . import daraja, services  # noqa: E402
-from .models import Payment  # noqa: E402
-
+# ---- Paying with M-Pesa ------------------------------------------------------------------
 
 def _payment_payload(payment):
     return {
@@ -119,20 +114,20 @@ def _payment_payload(payment):
         "amount": payment.amount,
         "phone_masked": payment.phone_masked,
         "initiated_at": payment.initiated_at,
-        "message": payment.result_description if payment.status == Payment.Status.FAILED else "",
+        "message": payment.result_description if payment.status in (Payment.Status.FAILED, Payment.Status.CANCELLED) else "",
     }
 
 
-class _StartPaymentBase(_APIView):
-    permission_classes = [_IsAuth]
+class _StartPaymentBase(APIView):
+    permission_classes = [IsAuthenticated]
     throttle_classes = [PaymentStartThrottle]
 
     def start(self, request, **target):
         try:
             payment = services.start_payment(user=request.user, phone=request.data.get("phone", ""), **target)
         except services.PaymentError as exc:
-            return _Resp({"detail": str(exc)}, status=exc.status)
-        return _Resp(_payment_payload(payment), status=http.HTTP_201_CREATED)
+            return Response({"detail": str(exc)}, status=exc.status)
+        return Response(_payment_payload(payment), status=status.HTTP_201_CREATED)
 
 
 class BookingPayView(_StartPaymentBase):
@@ -140,7 +135,7 @@ class BookingPayView(_StartPaymentBase):
         student = getattr(request.user, "student_profile", None)
         booking = get_object_or_404(Booking, pk=pk, student=student) if student else None
         if booking is None:
-            return _Resp({"detail": "Appointment not found."}, status=404)
+            return Response({"detail": "Appointment not found."}, status=404)
         return self.start(request, booking=booking)
 
 
@@ -149,12 +144,12 @@ class RegistrationPayView(_StartPaymentBase):
         student = getattr(request.user, "student_profile", None)
         reg = get_object_or_404(ActivityRegistration, pk=pk, student=student) if student else None
         if reg is None:
-            return _Resp({"detail": "Registration not found."}, status=404)
+            return Response({"detail": "Registration not found."}, status=404)
         return self.start(request, registration=reg)
 
 
-class PaymentStatusView(_APIView):
-    permission_classes = [_IsAuth]
+class PaymentStatusView(APIView):
+    permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
         student = getattr(request.user, "student_profile", None)
@@ -164,67 +159,55 @@ class PaymentStatusView(_APIView):
             or (payment.registration_id and payment.registration.student_id == student.pk)
         )
         if not owner_ok:
-            return _Resp({"detail": "Payment not found."}, status=404)
-        try:
-            payment = services.refresh_payment(payment)
-        except services.PaymentError as exc:
-            return _Resp({"detail": str(exc)}, status=exc.status)
-        return _Resp(_payment_payload(payment))
+            return Response({"detail": "Payment not found."}, status=404)
+        return Response(_payment_payload(services.refresh_payment(payment)))
 
 
-class DarajaCallbackView(_APIView):
+class DarajaCallbackView(APIView):
+    """Safaricom posts the result of a prompt here. They don't sign it, so the secret in the URL is the check."""
+
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_classes = []
 
-    def post(self, request):
-        if not daraja.valid_callback_token(request.query_params.get("token", "")):
-            return _Resp(status=401)
-        try:
-            body = json.loads(request.body)
-        except (TypeError, ValueError):
-            return _Resp(status=400)
-        callback = (body.get("Body") or {}).get("stkCallback") or {}
-        checkout_id = callback.get("CheckoutRequestID")
-        merchant_id = callback.get("MerchantRequestID")
-        if not checkout_id or not merchant_id:
-            return _Resp(status=400)
-        payment = Payment.objects.filter(
-            checkout_request_id=checkout_id,
-            merchant_request_id=merchant_id,
-        ).first()
-        if payment is None:
-            return _Resp(status=200)
-
-        metadata = {
-            item.get("Name"): item.get("Value")
-            for item in ((callback.get("CallbackMetadata") or {}).get("Item") or [])
-            if isinstance(item, dict) and item.get("Name")
-        }
-        try:
-            result_code = int(callback.get("ResultCode"))
-        except (TypeError, ValueError):
-            return _Resp(status=400)
-        result = {
-            "status": "success" if result_code == 0 else "failed",
-            "result_code": result_code,
-            "result_description": callback.get("ResultDesc", ""),
-            "amount_kes": metadata.get("Amount"),
-            "receipt_number": metadata.get("MpesaReceiptNumber", ""),
-            "currency": "KES",
-            "raw_callback": body,
-        }
-        services.apply_result(payment.reference, result, callback=True)
-        return _Resp(status=200)
+    def post(self, request, secret):
+        if not hmac.compare_digest(secret, settings.DARAJA_CALLBACK_SECRET):
+            return Response(status=404)
+        services.apply_callback(request.data if isinstance(request.data, dict) else {})
+        return Response({"ResultCode": 0, "ResultDesc": "Accepted"})
 
 
-class PayoutAccountView(_APIView):
-    """A private therapist's M-Pesa number for payouts. The full number is never sent back."""
+class DarajaB2CResultView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = []
 
-    permission_classes = [_IsAuth]
+    def post(self, request, secret):
+        if not hmac.compare_digest(secret, settings.DARAJA_CALLBACK_SECRET):
+            return Response(status=404)
+        services.apply_b2c_result(request.data if isinstance(request.data, dict) else {})
+        return Response({"ResultCode": 0, "ResultDesc": "Accepted"})
+
+
+class DarajaB2CTimeoutView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = []
+
+    def post(self, request, secret):
+        if not hmac.compare_digest(secret, settings.DARAJA_CALLBACK_SECRET):
+            return Response(status=404)
+        services.apply_b2c_result(request.data if isinstance(request.data, dict) else {}, timed_out=True)
+        return Response({"ResultCode": 0, "ResultDesc": "Accepted"})
+
+
+class PayoutAccountView(APIView):
+    """A private therapist's M-Pesa number, so the university team knows where to send their pay.
+    The full number is never sent back."""
+
+    permission_classes = [IsAuthenticated]
 
     def _therapist(self, request):
-        from counsellors.models import TherapistProfile
         t = getattr(request.user, "therapist_profile", None)
         if t is None or t.type == TherapistProfile.Type.SCHOOL:
             return None
@@ -238,23 +221,22 @@ class PayoutAccountView(_APIView):
     def get(self, request):
         t = self._therapist(request)
         if t is None:
-            return _Resp({"detail": "Only private therapists have a payout account."}, status=403)
-        from .models import TherapistPayoutAccount
-        return _Resp(self._payload(TherapistPayoutAccount.objects.filter(therapist=t).first()))
+            return Response({"detail": "Only private therapists have a payout account."}, status=403)
+        return Response(self._payload(TherapistPayoutAccount.objects.filter(therapist=t).first()))
 
     def put(self, request):
         t = self._therapist(request)
         if t is None:
-            return _Resp({"detail": "Only private therapists have a payout account."}, status=403)
-        from .models import TherapistPayoutAccount
+            return Response({"detail": "Only private therapists have a payout account."}, status=403)
         phone = daraja.normalize_phone(request.data.get("phone", ""))
         name = (request.data.get("account_name") or "").strip()
         if not phone:
-            return _Resp({"detail": "Enter a valid Safaricom number, e.g. 0712 345 678."}, status=400)
+            return Response({"detail": "Enter a valid Safaricom number, e.g. 0712 345 678."}, status=400)
         if len(name) < 3:
-            return _Resp({"detail": "Enter the name registered on that M-Pesa line."}, status=400)
+            return Response({"detail": "Enter the name registered on that M-Pesa line."}, status=400)
         account, _ = TherapistPayoutAccount.objects.get_or_create(therapist=t, defaults={"phone": phone[1:], "account_name": name})
         if account.phone != phone[1:] or account.account_name != name:
             account.phone, account.account_name = phone[1:], name[:120]
             account.save()
-        return _Resp(self._payload(account))
+        services.initiate_pending_payouts_for_therapist(t.pk)
+        return Response(self._payload(account))

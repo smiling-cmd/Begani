@@ -192,6 +192,42 @@ class AdminActivityCreateTests(APITestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Activity.objects.exists())
 
+    def test_admin_can_view_free_activity_registrations(self):
+        activity = Activity.objects.create(
+            title="Campus yoga",
+            type=Activity.Type.YOGA,
+            starts_at=timezone.now() + timedelta(days=2),
+            location_text="Campus hall",
+            capacity=20,
+            fee_kes=0,
+        )
+        student = StudentProfile.objects.create(user=self.student, alias="Free attendee")
+        ActivityRegistration.objects.create(activity=activity, student=student)
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.get(f"/api/activities/admin/{activity.id}/registrations/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(
+            (response.data[0]["student_alias"], response.data[0]["status"], response.data[0]["fee_kes"], response.data[0]["payment_status"]),
+            ("Free attendee", "registered", 0, "free"),
+        )
+
+    def test_students_cannot_view_activity_registrations(self):
+        activity = Activity.objects.create(
+            title="Campus yoga",
+            type=Activity.Type.YOGA,
+            starts_at=timezone.now() + timedelta(days=2),
+            location_text="Campus hall",
+            capacity=20,
+        )
+        self.client.force_authenticate(user=self.student)
+
+        response = self.client.get(f"/api/activities/admin/{activity.id}/registrations/")
+
+        self.assertEqual(response.status_code, 403)
+
 
 class SeedActivitiesCommandTests(APITestCase):
     def test_seed_adds_free_and_paid_activities_once(self):

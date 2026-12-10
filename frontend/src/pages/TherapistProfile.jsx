@@ -6,6 +6,7 @@ import Sidebar from '../components/Sidebar';
 import { ArrowLeft, Calendar } from 'lucide-react';
 import onlineSessionPhoto from '../assets/online.jpeg';
 import inPersonSessionPhoto from '../assets/physical .jpeg';
+import { resolveTherapistPhoto } from '../utils/therapistPhotos';
 import { LoadingRegion, Skeleton, SkeletonCards, SkeletonLines } from '../components/Skeleton';
 
 export default function TherapistProfile() {
@@ -75,9 +76,9 @@ export default function TherapistProfile() {
         ) : (
           <>
             <section className="panel therapist-profile-header">
-              <div className="therapist-profile-avatar" aria-hidden="true">
-                👤
-              </div>
+              {therapist.profile_image
+                ? <img className="therapist-profile-avatar therapist-profile-avatar-photo" src={resolveTherapistPhoto(therapist.profile_image)} alt={therapist.display_name} />
+                : <div className="therapist-profile-avatar" aria-hidden="true">👤</div>}
               <div className="therapist-profile-intro">
                 <h1>{therapist.display_name}</h1>
                 <p>{therapist.title}</p>

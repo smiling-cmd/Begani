@@ -53,7 +53,7 @@ const NAV_BY_ROLE = {
       { label: 'Chats', icon: MessageSquare, to: '/therapist-chats', match: isChatPath, unread: true },
       { label: 'Insights', icon: BarChart, to: '/insights' },
       // School counsellor sessions are free, so they have no earnings page.
-      { label: 'Earnings', icon: DollarSign, to: '/earnings', hideFor: (user) => user?.has_earnings !== true },
+      { label: 'Earnings', icon: DollarSign, to: '/earnings', hideFor: (user) => user?.therapist_type === 'school_counsellor' },
     ],
     more: [{ label: 'Settings', icon: Settings, to: '/settings' }],
   },

@@ -8,9 +8,9 @@ const moods = [
   { label: 'Great', score: 10, face: '😁', range: '9–10' },
 ];
 
-export default function MoodWheel({ selected, onChange, size = 240 }) {
+export default function MoodWheel({ selected, onChange }) {
   return (
-    <div className="mood-wheel" style={{ '--mood-wheel-size': `${size}px` }}>
+    <div className="mood-wheel">
       <div className="mood-wheel-options" role="group" aria-label="Choose your mood">
         {moods.map((mood) => {
           const isSelected = selected?.score === mood.score;

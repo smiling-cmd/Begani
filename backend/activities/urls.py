@@ -5,6 +5,7 @@ from .views import (
     AdminActivityCreateView,
     AdminActivityDetailView,
     AdminActivityListView,
+    AdminActivityRegistrationListView,
     ActivityListView,
     ActivityRegistrationCancelView,
     ActivityRegistrationCreateView,
@@ -14,6 +15,7 @@ from .views import (
 urlpatterns = [
     path("", ActivityListView.as_view(), name="activity-list"),
     path("admin/", AdminActivityListView.as_view(), name="admin-activity-list"),
+    path("admin/<uuid:activity_id>/registrations/", AdminActivityRegistrationListView.as_view(), name="admin-activity-registrations"),
     path("admin/<uuid:pk>/", AdminActivityDetailView.as_view(), name="admin-activity-detail"),
     path("admin/<uuid:activity_id>/cancel/", AdminActivityCancelView.as_view(), name="admin-activity-cancel"),
     path("admin/create/", AdminActivityCreateView.as_view(), name="admin-activity-create"),

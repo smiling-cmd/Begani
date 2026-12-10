@@ -26,7 +26,6 @@ def _row(user):
         "email": user.email,
         "full_name": user.full_name,
         "phone": user.phone,
-        "alias": student.alias if student else "",
         "is_active": user.is_active,
         "email_verified": bool(user.email_verified_at),
         "date_joined": user.date_joined,
@@ -64,7 +63,6 @@ class AdminUserDetailView(APIView):
             return Response({"error": "Account not found."}, status=404)
         errors = {}
         changed = []
-        alias_changed = False
         data = request.data
         if "email" in data:
             email = str(data["email"]).strip().lower()
@@ -87,30 +85,11 @@ class AdminUserDetailView(APIView):
             if name != user.full_name:
                 user.full_name = name
                 changed.append("full_name")
-        if "alias" in data:
-            if user.role != User.Role.STUDENT:
-                errors["alias"] = "Only student aliases can be changed."
-            else:
-                student = getattr(user, "student_profile", None)
-                if student is None:
-                    errors["alias"] = "Student profile not found."
-                else:
-                    alias = str(data["alias"]).strip()
-                    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", alias):
-                        errors["alias"] = "Use letters, numbers, periods, underscores, or hyphens; start with a letter or number."
-                    elif User.objects.filter(student_profile__alias__iexact=alias).exclude(pk=user.pk).exists():
-                        errors["alias"] = "Another student already uses this alias."
-                    elif alias != student.alias:
-                        student.alias = alias
-                        student.save(update_fields=["alias"])
-                        alias_changed = True
         if errors:
             return Response(errors, status=400)
         if changed:
             user.save(update_fields=changed)
             log_admin_action(request, "user_updated:" + ",".join(changed), "user", user.pk)
-        if alias_changed:
-            log_admin_action(request, "student_alias_updated", "user", user.pk)
         return Response(_row(user))
 
 
@@ -127,3 +106,85 @@ class AdminUserActiveView(APIView):
             user.save(update_fields=["is_active"])
             log_admin_action(request, "user_activated" if active else "user_deactivated", "user", user.pk)
         return Response(_row(user))
+
+
+class AdminCounsellorCreateView(APIView):
+    """Admin adds a counsellor directly. The account is switched on and approved, and the counsellor
+    gets an email with a link to choose their own password (nobody else ever sees it)."""
+
+    permission_classes = [IsUniversityAdmin]
+
+    def post(self, request):
+        from django.conf import settings
+        from django.contrib.auth.tokens import default_token_generator
+        from django.core.mail import send_mail
+        from django.db import transaction
+        from django.utils import timezone
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+
+        from counsellors.models import TherapistProfile
+
+        d = request.data
+        email = str(d.get("email", "")).strip().lower()
+        full_name = str(d.get("full_name", "")).strip()[:150]
+        display_name = (str(d.get("display_name", "")).strip() or full_name)[:100]
+        phone = re.sub(r"[\s-]", "", str(d.get("phone", "")))
+        ttype = d.get("type", TherapistProfile.Type.PRIVATE)
+        category = d.get("category", TherapistProfile.Category.COUNSELLOR)
+        fmt = d.get("format", TherapistProfile.Format.BOTH)
+        errors = {}
+        if not EMAIL_RE.match(email):
+            errors["email"] = "Enter a valid email address."
+        elif User.objects.filter(email__iexact=email).exists():
+            errors["email"] = "Another account already uses this email."
+        if not full_name:
+            errors["full_name"] = "Enter the counsellor's name."
+        if phone and not re.fullmatch(r"\+?\d{9,15}", phone):
+            errors["phone"] = "Enter a valid phone number, e.g. 0712345678."
+        if ttype not in TherapistProfile.Type.values:
+            errors["type"] = "Choose a valid type."
+        if category not in TherapistProfile.Category.values:
+            errors["category"] = "Choose a valid category."
+        if fmt not in TherapistProfile.Format.values:
+            errors["format"] = "Choose a valid format."
+        fee = None
+        if ttype == TherapistProfile.Type.PRIVATE:
+            try:
+                fee = int(d.get("fee_kes"))
+                if fee < 0:
+                    raise ValueError
+            except (TypeError, ValueError):
+                errors["fee_kes"] = "Enter the session fee in KES (0 for free)."
+        if errors:
+            return Response(errors, status=400)
+
+        with transaction.atomic():
+            user = User.objects.create_user(
+                email=email, password=None, role=User.Role.THERAPIST, full_name=full_name, phone=phone,
+                is_active=True, email_verified_at=timezone.now(),
+            )
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
+            TherapistProfile.objects.create(
+                user=user, type=ttype, category=category, display_name=display_name, format=fmt, fee_kes=fee,
+                location_text=str(d.get("location_text", "")).strip()[:255], status=TherapistProfile.Status.APPROVED,
+            )
+        log_admin_action(request, "counsellor_created", "user", user.pk)
+
+        link = f"{settings.FRONTEND_URL}/reset-password/{urlsafe_base64_encode(force_bytes(user.pk))}/{default_token_generator.make_token(user)}"
+        try:
+            sent = send_mail(
+                subject="Your Begani counsellor account",
+                message=(
+                    f"Hi {full_name.split()[0]},\n\nA Begani account has been created for you. "
+                    f"Choose your password with this link:\n\n{link}\n\n"
+                    "The link expires, so if it stops working use 'Forgot password' on the sign-in page."
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[email],
+            ) > 0
+        except Exception:
+            sent = False
+        row = _row(user)
+        row["invite_sent"] = sent
+        return Response(row, status=201)

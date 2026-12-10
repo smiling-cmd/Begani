@@ -362,7 +362,6 @@ export default function Activities() {
                 </section>
               ))}
               {listed.length === 0 && featured && <p className="muted-copy">That’s everything for now. Check back soon.</p>}
-              <p className="ax-note">Free activities save your place straight away. Paid activities will open for booking once online payment is connected.</p>
             </>
           )}
         </div>

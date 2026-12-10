@@ -172,7 +172,6 @@ export default function Home() {
               <MoodWheel
                 selected={selectedMood}
                 onChange={(mood) => { setSelectedMood(mood); setMoodError(''); setMoodNotice(''); }}
-                size={240}
               />
             </div>
 

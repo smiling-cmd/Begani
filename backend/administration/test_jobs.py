@@ -71,9 +71,6 @@ class JobTests(TestCase):
         self.assertTrue(TuaConversation.objects.filter(pk=kept_saved.pk).exists())
         self.assertTrue(TuaConversation.objects.filter(pk=kept_recent.pk).exists())
 
-    def test_payouts_are_not_sent_by_scheduled_jobs(self):
-        self.assertNotIn("payouts", [name for name, _ in jobs.JOBS])
-
     def test_one_failing_job_does_not_stop_the_others(self):
         with mock.patch.object(jobs, "JOBS", (("boom", lambda now: 1 / 0), ("audit_purge", jobs.purge_old_audit_logs))):
             results = jobs.run_all(self.now)

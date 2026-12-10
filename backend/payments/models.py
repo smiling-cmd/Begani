@@ -109,6 +109,7 @@ class TherapistPayoutAccount(models.Model):
     therapist = models.OneToOneField("counsellors.TherapistProfile", on_delete=models.CASCADE, related_name="payout_account")
     phone = EncryptedTextField(help_text="Safaricom number as 2547XXXXXXXX")
     account_name = models.CharField(max_length=120, help_text="Name registered on the M-Pesa line")
+    recipient_code = models.CharField(max_length=64, blank=True, help_text="Unused (old automatic payouts)")
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):

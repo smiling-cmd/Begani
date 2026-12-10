@@ -6,7 +6,7 @@
 Everything is tagged with @begani.test addresses so it never mixes with real accounts. It refuses to
 run unless DEBUG is on (or --force) because it creates accounts with a known password.
 Counsellors and activities come from the existing seed_therapists and seed_activities commands.
-Payments are written straight to the tables and no ledger rows are created.
+Payments are written straight to the tables (no M-Pesa calls) and no ledger rows are created.
 """
 import random
 from datetime import timedelta

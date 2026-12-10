@@ -10,7 +10,7 @@ class TherapistProfileSerializer(serializers.ModelSerializer):
         fields = (
             'id', 'display_name', 'title', 'category', 'bio', 
             'approach', 'languages', 'session_length_minutes', 
-            'format', 'fee_kes', 'type', 'status'
+            'format', 'fee_kes', 'type', 'status', 'profile_image'
         )
 
 class AvailabilitySlotSerializer(serializers.ModelSerializer):
@@ -57,7 +57,7 @@ class TherapistDetailSerializer(serializers.ModelSerializer):
         fields = (
             'id', 'display_name', 'title', 'category', 'bio',
             'approach', 'languages', 'session_length_minutes',
-            'format', 'fee_kes', 'type', 'slots'
+            'format', 'fee_kes', 'type', 'slots', 'profile_image'
         )
 
 

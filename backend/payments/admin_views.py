@@ -8,7 +8,7 @@ from accounts.permissions import IsUniversityAdmin
 from administration.audit import log_admin_action
 
 from . import services
-from .models import Payout, Refund
+from .models import Payment, Payout, Refund
 
 
 def _when(dt):
@@ -84,7 +84,45 @@ def _payout_row(payout):
         "has_account": account is not None,
         "mpesa_reference": payout.mpesa_reference,
         "paid_at": payout.paid_at,
+        "failure_reason": payout.failure_reason,
+        "can_reconcile": payout.status == Payout.Status.PROCESSING and bool(payout.failure_reason),
     }
+
+
+def _received_payment_row(payment):
+    if payment.booking_id:
+        kind = "session"
+        subject = f"Session with {payment.booking.therapist.display_name} on {_when(payment.booking.starts_at)}"
+        student = payment.booking.student
+    else:
+        kind = "activity"
+        subject = payment.registration.activity.title
+        student = payment.registration.student
+    return {
+        "id": str(payment.id),
+        "kind": kind,
+        "student_alias": student.alias,
+        "subject": subject,
+        "fee_kes": payment.amount,
+        "paid_at": payment.paid_at or payment.initiated_at,
+        "receipt": payment.mpesa_receipt,
+    }
+
+
+class AdminReceivedPaymentsView(APIView):
+    permission_classes = [IsUniversityAdmin]
+
+    def get(self, request):
+        payments = Payment.objects.filter(status=Payment.Status.SUCCEEDED).select_related(
+            "booking__therapist", "booking__student",
+            "registration__activity", "registration__student",
+        ).order_by("-initiated_at")
+        kind = request.query_params.get("kind")
+        if kind == "session":
+            payments = payments.filter(booking__isnull=False)
+        elif kind == "activity":
+            payments = payments.filter(registration__isnull=False)
+        return Response([_received_payment_row(payment) for payment in payments[:300]])
 
 
 class AdminPayoutListView(APIView):
@@ -111,4 +149,19 @@ class AdminPayoutMarkPaidView(APIView):
         except services.PayoutError as exc:
             return Response({"error": str(exc)}, status=http.HTTP_400_BAD_REQUEST)
         log_admin_action(request, "payout_marked_paid", "payout", payout.pk)
+        return Response(_payout_row(payout))
+
+
+class AdminPayoutRetryView(APIView):
+    permission_classes = [IsUniversityAdmin]
+
+    def post(self, request, pk):
+        try:
+            services.admin_retry_payout(pk)
+        except services.PayoutError as exc:
+            return Response({"error": str(exc)}, status=http.HTTP_400_BAD_REQUEST)
+        payout = Payout.objects.select_related(
+            "booking__therapist__payout_account", "booking__student",
+        ).get(pk=pk)
+        log_admin_action(request, "payout_retry_requested", "payout", payout.pk)
         return Response(_payout_row(payout))

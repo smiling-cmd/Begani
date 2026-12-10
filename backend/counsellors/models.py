@@ -43,6 +43,7 @@ class TherapistProfile(models.Model):
     session_length_minutes = models.PositiveIntegerField(default=50)
     format = models.CharField(max_length=20, choices=Format.choices)
     location_text = models.CharField(max_length=255, blank=True)
+    profile_image = models.ImageField(upload_to="therapist_profiles/", blank=True, null=True)
     
     fee_kes = models.PositiveIntegerField(null=True, blank=True, help_text="Empty for school counsellors")
     

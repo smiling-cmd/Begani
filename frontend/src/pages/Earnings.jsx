@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useCallback } from 'react';
 import { Wallet } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import PayoutAccountCard from '../components/PayoutAccountCard';
@@ -25,27 +25,28 @@ export default function Earnings() {
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
+  const loadEarnings = useCallback(() => {
+    if (!token) return Promise.resolve();
+    return api.get('/api/payments/earnings/').then(({ data }) => {
+      setEarnings(data);
+      setError('');
+    }).catch(() => {
+      setError('Could not load your earnings right now. Check your connection and try again.');
+    }).finally(() => {
+      setLoading(false);
+    });
+  }, [token]);
+
+  useEffect(() => {
+    // attempt changes when the person taps "Try again"
+    void loadEarnings();
+  }, [attempt, loadEarnings]);
+
   useEffect(() => {
     if (!token) return undefined;
-    let active = true;
-    // attempt changes when the person taps "Try again"
-
-    api.get('/api/payments/earnings/')
-      .then((response) => {
-        if (!active) return;
-        setEarnings(response.data);
-        setError('');
-      })
-      .catch(() => {
-        if (!active) return;
-        setError('Could not load your earnings right now. Check your connection and try again.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => { active = false; };
-  }, [token, attempt]);
+    const interval = window.setInterval(() => { void loadEarnings(); }, 30000);
+    return () => window.clearInterval(interval);
+  }, [loadEarnings, token]);
 
   const items = earnings?.items ?? [];
   const commissionRate = Number(earnings?.commission_rate_percent ?? 0);
@@ -109,9 +110,14 @@ export default function Earnings() {
                     <td data-label="Commission">{money(item.commission_kes)}</td>
                     <td data-label="You receive" className="is-net">{money(item.net_kes)}</td>
                     <td data-label="Status">
-                      <span className={`report-pill${['pending', 'processing', 'awaiting_otp'].includes(item.status) ? ' is-pending' : item.status === 'failed' ? ' is-failed' : ''}`}>
-                        {PAYOUT_STATUS_LABELS[item.status] ?? item.status}
-                      </span>
+                      <div className="earnings-payout-status">
+                        <span className={`report-pill${['pending', 'processing', 'awaiting_otp'].includes(item.status) ? ' is-pending' : item.status === 'failed' ? ' is-failed' : ''}`}>
+                          {PAYOUT_STATUS_LABELS[item.status] ?? item.status}
+                        </span>
+                        {item.mpesa_reference && <small className="earnings-payout-evidence">M-Pesa receipt: {item.mpesa_reference}</small>}
+                        {item.paid_at && <small className="earnings-payout-evidence">Paid {formatDay(item.paid_at)}</small>}
+                        {item.failure_reason && <small className="earnings-payout-failure">{item.failure_reason}</small>}
+                      </div>
                     </td>
                   </tr>
                 ))}

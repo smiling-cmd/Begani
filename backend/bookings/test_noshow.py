@@ -8,7 +8,7 @@ from administration.models import AuditLog
 from counsellors.models import AvailabilitySlot
 from notifications.models import Notification
 from payments.models import Payment, Payout, Refund
-from payments.test_daraja import PaymentTestBase, make_student
+from payments.test_payments import PaymentTestBase, make_student
 
 from .models import Booking, NoShowReport
 
@@ -160,10 +160,9 @@ class LateCancellationTests(PaymentTestBase):
         self.assertFalse(Refund.objects.exists())
         self.assertTrue(Payout.objects.filter(booking=b).exists())
 
-    def test_late_cancel_leaves_manual_payout_pending(self):
+    def test_late_cancel_keeps_a_pending_payout_for_the_admin_to_pay(self):
         b = self.paid_booking(2)
-        with self.captureOnCommitCallbacks(execute=True):
-            self.cancel(b)
+        self.cancel(b)
         payout = Payout.objects.get(booking=b)
         self.assertEqual(payout.status, Payout.Status.PENDING)
         self.assertFalse(Refund.objects.exists())

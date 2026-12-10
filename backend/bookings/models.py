@@ -54,7 +54,7 @@ class Booking(models.Model):
 
         if to_status == "confirmed" and self.confirm_by <= timezone.now():
             raise ValueError("This booking request has expired. Please ask the student to book again.")
-
+        
         if to_status == "completed" and self.starts_at > timezone.now():
             raise ValueError("You can only mark a session completed once it has started.")
 
@@ -72,10 +72,6 @@ class Booking(models.Model):
             if to_status == "completed":
                 self.completed_at = timezone.now()
             self.save()
-
-            if to_status == "completed":
-                from payments.services import queue_payout_for_booking
-                queue_payout_for_booking(self.pk)
 
             self.notify_status_change(to_status)
 
@@ -136,8 +132,6 @@ def expire_stale_bookings():
     for booking in stale:
         try:
             booking.transition(Booking.Status.EXPIRED, reason="Confirmation deadline passed.")
-            from payments.services import request_refund_if_paid
-            request_refund_if_paid(booking=booking, reason="Booking request expired before confirmation.")
         except ValueError:
             continue
 

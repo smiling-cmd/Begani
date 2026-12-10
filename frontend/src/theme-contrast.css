@@ -37,12 +37,12 @@
   outline-offset: 3px;
 }
 
-:root :is(.auth-field, .begani-input-wrapper, .rx-search, .fs-search, .ax-search, .chat-search, .tua-composer, .chat-composer):has(:focus-visible) {
+:root :is(.begani-input-wrapper, .rx-search, .fs-search, .ax-search, .chat-search, .tua-composer, .chat-composer):has(:focus-visible) {
   outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
-:root .auth-field:has(:focus-visible) { outline-color: #8f3d2c; }
+:root .auth-field input:focus-visible { outline: none; }
 :root .begani-input-wrapper:has(:focus-visible) { outline-color: #20c9b3; }
 :root .ap-full :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline-color: #fff; }
 

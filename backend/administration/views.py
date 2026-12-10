@@ -169,3 +169,26 @@ class AdminReportCsvView(APIView):
         if getattr(response, "status_code", 200) != 200:
             return response
         return AdminReportView._csv_response(response.data)
+
+
+class RunScheduledJobsView(APIView):
+    """Lets a free scheduler (GitHub Actions) run the timed jobs on hosts without cron.
+
+    Protected by the CRON_SECRET environment variable, sent as `Authorization: Bearer <secret>`.
+    Without CRON_SECRET set the endpoint is off.
+    """
+
+    permission_classes = []
+    authentication_classes = []
+    throttle_classes = []
+
+    def post(self, request):
+        import hmac
+        from django.conf import settings
+        from . import jobs
+
+        secret = getattr(settings, "CRON_SECRET", "")
+        sent = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        if not secret or not hmac.compare_digest(sent, secret):
+            return Response(status=404)
+        return Response(jobs.run_all())

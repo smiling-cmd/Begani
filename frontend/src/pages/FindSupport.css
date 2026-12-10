@@ -37,7 +37,8 @@
 .fs-card { --hue: 152; display: flex; min-width: 0; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); box-shadow: var(--shadow); transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
 .fs-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-soft); }
 .fs-card-head { display: flex; align-items: center; gap: 14px; }
-.fs-avatar { display: grid; flex: 0 0 auto; width: 56px; height: 56px; place-items: center; border-radius: 50%; color: hsl(var(--hue) 45% 22%); font-size: 18px; font-weight: 800; letter-spacing: .02em; background: linear-gradient(145deg, hsl(var(--hue) 55% 90%), hsl(var(--hue) 45% 78%)); }
+.fs-avatar { display: grid; flex: 0 0 auto; width: 82px; height: 82px; place-items: center; border-radius: 50%; color: hsl(var(--hue) 45% 22%); font-size: 20px; font-weight: 800; letter-spacing: .02em; background: linear-gradient(145deg, hsl(var(--hue) 55% 90%), hsl(var(--hue) 45% 78%)); }
+.fs-avatar-photo { border: 3px solid var(--card); object-fit: cover; object-position: center 22%; box-shadow: 0 0 0 1px var(--line); }
 :root[data-theme='dark'] .fs-avatar { color: hsl(var(--hue) 50% 12%); background: linear-gradient(145deg, hsl(var(--hue) 40% 80%), hsl(var(--hue) 35% 62%)); }
 .fs-card-who { flex: 1; min-width: 0; }
 .fs-card-who h2 { margin: 0; overflow: hidden; color: var(--heading); font-family: var(--font-heading); font-size: 20px; font-weight: 400; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }

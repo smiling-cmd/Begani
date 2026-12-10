@@ -121,7 +121,7 @@ export default function Sidebar() {
             <NavItem icon={<Calendar size={18} />} label="Appointments" to="/therapist-dashboard" active={location.pathname === '/therapist-dashboard'} />
             <NavItem icon={<MessageCircle size={18} />} label="Chats" to="/therapist-chats" active={isChatRoute} badge={unread.total} />
             <NavItem icon={<BarChart size={18} />} label="Insights" to="/insights" active={location.pathname === '/insights'} />
-            {user?.has_earnings === true && (
+            {user?.therapist_type !== 'school_counsellor' && (
               <NavItem icon={<DollarSign size={18} />} label="Earnings" to="/earnings" active={location.pathname === '/earnings'} />
             )}
             <NavItem icon={<Settings size={18} />} label="Settings" to="/settings" active={location.pathname === '/settings'} />

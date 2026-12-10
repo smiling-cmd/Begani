@@ -54,7 +54,7 @@ With a Gmail address, use an App Password (Google Account, Security, 2-Step Veri
 
 ## Scheduled jobs
 
-One command does all the timed work (urgent requests moving to the next counsellor after 15 minutes, expiring unanswered booking requests and unpaid activity holds, and retention purges). It is safe to run repeatedly:
+One command does all the timed work (urgent requests moving to the next counsellor after 15 minutes, expiring unanswered booking requests, unpaid activity holds, payouts, and the retention purges). It is safe to run repeatedly:
 
 ```
 python manage.py run_scheduled_jobs
@@ -66,9 +66,7 @@ Run it every minute from cron (`* * * * * cd /path/backend && python manage.py r
 
 - Private chats, journals, TUA conversations and counsellor reports are encrypted at rest; set `ENCRYPTION_KEY`
   in production (see `backend/.env.example`).
-- Student payments use Safaricom Daraja M-Pesa STK Push. Set the Daraja credentials and a public HTTPS
-  `MPESA_CALLBACK_URL` plus a random `MPESA_CALLBACK_TOKEN` in production. Therapist payouts and refunds
-  are sent manually from the admin Payments page and recorded there.
+- Payments use M-Pesa STK Push through Safaricom Daraja; set the `DARAJA_*` variables (see `backend/.env.example`) and a public HTTPS callback URL in production. Refunds and counsellor payouts are sent by university admins by M-Pesa and recorded on the admin Payments page.
 - Run `python manage.py purge_tua_conversations` on a daily schedule to clear expired TUA chats.
 
 ## Demo data

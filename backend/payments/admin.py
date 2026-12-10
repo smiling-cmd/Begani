@@ -1,8 +1,5 @@
 from django.contrib import admin, messages
-from django.db import transaction
-from django.utils import timezone
 
-from . import services
 from .models import LedgerEntry, Payment, Payout, PlatformSetting, Refund, TherapistPayoutAccount
 
 
@@ -21,23 +18,14 @@ class PaymentAdmin(admin.ModelAdmin):
 
 @admin.register(Payout)
 class PayoutAdmin(admin.ModelAdmin):
-    list_display = ("booking", "therapist", "gross_kes", "commission_kes", "net_kes", "status", "failure_reason", "paid_at")
+    list_display = ("booking", "therapist", "gross_kes", "commission_kes", "net_kes", "status", "paid_at")
     list_filter = ("status",)
-    search_fields = ("booking__therapist__display_name", "mpesa_reference", "transfer_reference")
-    actions = ("mark_paid",)
+    search_fields = ("booking__therapist__display_name", "mpesa_reference")
+    # Paying a counsellor is done on the Payments page of the admin portal, which records the M-Pesa code.
 
     @admin.display(description="Therapist")
     def therapist(self, obj):
         return obj.booking.therapist
-
-    @admin.action(description="Mark as paid manually (you sent the M-Pesa yourself)")
-    def mark_paid(self, request, queryset):
-        done = 0
-        with transaction.atomic():
-            for payout in queryset.select_for_update().exclude(status=Payout.Status.PAID):
-                services.mark_payout_paid(payout)
-                done += 1
-        self.message_user(request, f"{done} payout(s) marked as paid.", messages.SUCCESS)
 
 
 @admin.register(TherapistPayoutAccount)

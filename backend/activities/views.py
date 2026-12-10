@@ -231,6 +231,33 @@ class StudentActivityRegistrationListView(generics.ListAPIView):
         )
 
 
+class AdminActivityRegistrationSerializer(serializers.ModelSerializer):
+    student_alias = serializers.CharField(source="student.alias", read_only=True)
+    fee_kes = serializers.IntegerField(source="activity.fee_kes", read_only=True)
+    payment_status = serializers.SerializerMethodField()
+
+    def get_payment_status(self, obj):
+        return payment_status_for(obj, obj.activity.fee_kes)
+
+    class Meta:
+        model = ActivityRegistration
+        fields = ("id", "student_alias", "status", "registered_at", "fee_kes", "payment_status")
+
+
+class AdminActivityRegistrationListView(APIView):
+    permission_classes = [IsUniversityAdmin]
+
+    def get(self, request, activity_id):
+        activity = get_object_or_404(Activity, id=activity_id)
+        registrations = (
+            ActivityRegistration.objects.filter(activity=activity)
+            .select_related("student", "activity")
+            .prefetch_related("payments")
+            .order_by("-registered_at")
+        )
+        return Response(AdminActivityRegistrationSerializer(registrations, many=True).data)
+
+
 class ActivityRegistrationCreateView(APIView):
     permission_classes = [IsAuthenticated]
 

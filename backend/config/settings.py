@@ -219,19 +219,33 @@ PASSWORD_RESET_TIMEOUT = int(os.environ.get('PASSWORD_RESET_TIMEOUT', '3600'))
 # Google Sign-In: the OAuth "Web application" client ID from Google Cloud Console.
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 
-# Safaricom Daraja M-Pesa STK Push. Callback URL must be publicly reachable over HTTPS.
-MPESA_ENVIRONMENT = os.environ.get('MPESA_ENVIRONMENT', 'sandbox')
-MPESA_CONSUMER_KEY = os.environ.get('MPESA_CONSUMER_KEY', '')
-MPESA_CONSUMER_SECRET = os.environ.get('MPESA_CONSUMER_SECRET', '')
-MPESA_SHORTCODE = os.environ.get('MPESA_SHORTCODE', '')
-MPESA_PASSKEY = os.environ.get('MPESA_PASSKEY', '')
-MPESA_CALLBACK_URL = os.environ.get(
-    'MPESA_CALLBACK_URL',
-    'https://example.invalid/api/payments/daraja/callback/',
-)
-MPESA_CALLBACK_TOKEN = os.environ.get('MPESA_CALLBACK_TOKEN', '')
-MPESA_ACCOUNT_REFERENCE = os.environ.get('MPESA_ACCOUNT_REFERENCE', 'Begani')
-MPESA_TRANSACTION_DESC = os.environ.get('MPESA_TRANSACTION_DESC', 'Payment')
+# M-Pesa STK Push through Safaricom Daraja. Keys live only in the environment, never in git.
+DARAJA_ENV = os.environ.get('DARAJA_ENV', 'sandbox')  # sandbox | production
+DARAJA_CONSUMER_KEY = os.environ.get('DARAJA_CONSUMER_KEY', '')
+DARAJA_CONSUMER_SECRET = os.environ.get('DARAJA_CONSUMER_SECRET', '')
+# In the sandbox these default to Safaricom's public test values (the same for every developer), so
+# only the consumer key and secret are needed. For a real till or Paybill set all of them yourself.
+_SANDBOX = DARAJA_ENV != 'production'
+DARAJA_SHORTCODE = os.environ.get('DARAJA_SHORTCODE', '174379' if _SANDBOX else '')
+DARAJA_PASSKEY = os.environ.get(
+    'DARAJA_PASSKEY', 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919' if _SANDBOX else '')
+# CustomerPayBillOnline for the sandbox and for a Paybill, CustomerBuyGoodsOnline for a real Till.
+DARAJA_TRANSACTION_TYPE = os.environ.get('DARAJA_TRANSACTION_TYPE', 'CustomerPayBillOnline')
+# For a Till, PartyB is the till number (it can differ from the shortcode that signs the request).
+# Empty means "same as the shortcode", which is what the sandbox uses.
+DARAJA_PARTY_B = os.environ.get('DARAJA_PARTY_B', '')
+# Safaricom posts the result to this HTTPS URL. The secret in the path stops anyone else posting fake results.
+# Needs a public address (e.g. your Render URL); on localhost leave it, the app checks with Safaricom itself.
+DARAJA_CALLBACK_SECRET = os.environ.get('DARAJA_CALLBACK_SECRET', 'change-me')
+DARAJA_CALLBACK_URL = os.environ.get(
+    'DARAJA_CALLBACK_URL', f"https://example.com/api/payments/daraja/callback/{DARAJA_CALLBACK_SECRET}/")
+# B2C payouts require a Safaricom-approved initiator and a SecurityCredential encrypted
+# with the Daraja certificate. Keep these values in the environment, never in source control.
+DARAJA_B2C_INITIATOR_NAME = os.environ.get('DARAJA_B2C_INITIATOR_NAME', '')
+DARAJA_B2C_SECURITY_CREDENTIAL = os.environ.get('DARAJA_B2C_SECURITY_CREDENTIAL', '')
+DARAJA_B2C_RESULT_URL = os.environ.get('DARAJA_B2C_RESULT_URL', '')
+DARAJA_B2C_TIMEOUT_URL = os.environ.get('DARAJA_B2C_TIMEOUT_URL', '')
+DARAJA_B2C_COMMAND_ID = os.environ.get('DARAJA_B2C_COMMAND_ID', 'SalaryPayment')
 
 
 REST_FRAMEWORK = {
@@ -258,6 +272,18 @@ CORS_ALLOWED_ORIGINS = env_list(
         "http://127.0.0.1:5173",
     ),
 )
+
+# HTTPS hardening for production (Render/Vercel terminate TLS and tell us via X-Forwarded-Proto).
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '3600'))
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+
+# Secret for POST /api/admin/jobs/run/ (the scheduler). Leave empty to switch that endpoint off.
+CRON_SECRET = os.environ.get('CRON_SECRET', '')
 
 # Commission applied to completed sessions when no Payout record exists yet.
 PLATFORM_COMMISSION_PERCENT = os.environ.get('PLATFORM_COMMISSION_PERCENT', '10')
