@@ -8,21 +8,38 @@ import PayWithMpesaDialog from '../components/PayWithMpesaDialog';
 import Sidebar from '../components/Sidebar';
 import { AuthContext } from '../context/AuthContext';
 import activitiesPhoto from '../assets/activities.jpeg';
+import campusActivityPhoto from '../assets/auth-campus.jpg';
+import signupPhoto from '../assets/student signup.jpeg';
+import studentsTwoPhoto from '../assets/students2.jpeg';
+import studentsPhoto from '../assets/students.jpeg';
+import physicalActivityPhoto from '../assets/physical .jpeg';
+import onlineActivityPhoto from '../assets/online.jpeg';
+import planningPhoto from '../assets/pages/calendar-planning.webp';
+import listeningPhoto from '../assets/pages/listen-calm.webp';
+import friendsPhoto from '../assets/pages/messages-friends.webp';
+import resourcesPhoto from '../assets/pages/resources-hero.webp';
+import relaxingPhoto from '../assets/pages/settings-relax.webp';
+import wellbeingPhoto from '../assets/pages/wellbeing-hero.webp';
+import authBackdropPhoto from '../assets/pages/auth-backdrop.webp';
 import readingPhoto from '../assets/pages/wellbeing-reading.webp';
-import mindfulnessPhoto from '../assets/pages/listen-calm.webp';
 import groupPhoto from '../assets/home/thumb-social.webp';
-import outingPhoto from '../assets/pages/wellbeing-hero.webp';
+import studentPhoto from '../assets/home/thumb-students.webp';
+import playingPhoto from '../assets/home/thumb-playing.webp';
+import authStudentPhoto from '../assets/pages/auth-students.webp';
 import './Activities.css';
 import FocusScope from '../components/FocusScope';
 
 const ACTIVITY_IMAGES = {
-  hiking: outingPhoto,
-  group_talk: groupPhoto,
-  mindfulness: mindfulnessPhoto,
-  picnic: outingPhoto,
-  reading_club: readingPhoto,
-  trip: outingPhoto,
-  yoga: mindfulnessPhoto,
+  hiking: [wellbeingPhoto, campusActivityPhoto],
+  group_talk: [friendsPhoto, authStudentPhoto],
+  mindfulness: [listeningPhoto, relaxingPhoto, planningPhoto],
+  picnic: [groupPhoto, studentsTwoPhoto],
+  reading_club: [readingPhoto],
+  trip: [activitiesPhoto],
+  yoga: [authBackdropPhoto, physicalActivityPhoto],
+  music: [onlineActivityPhoto, playingPhoto],
+  painting: [resourcesPhoto, studentsPhoto],
+  other: [signupPhoto, studentPhoto],
 };
 
 const TYPES = {
@@ -104,6 +121,17 @@ export default function Activities() {
   const [selected, setSelected] = useState(null);
   const [paying, setPaying] = useState(null); // { activity, registration }
   const [now] = useState(() => new Date());
+
+  const activityImages = useMemo(() => {
+    const typeIndexes = new Map();
+    return new Map(activities.flatMap((activity) => {
+      const images = ACTIVITY_IMAGES[activity.type];
+      if (!images) return [];
+      const index = typeIndexes.get(activity.type) || 0;
+      typeIndexes.set(activity.type, index + 1);
+      return [[activity.id, images[index % images.length]]];
+    }));
+  }, [activities]);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -245,7 +273,7 @@ export default function Activities() {
 
   const renderArt = (activity) => {
     const { icon: Icon } = typeInfo(activity.type);
-    const image = ACTIVITY_IMAGES[activity.type];
+    const image = activityImages.get(activity.id);
     return (
       <div className={`ax-art ax-art-${activity.type.replace(/_/g, '-')}${image ? ' has-photo' : ''}`} aria-hidden="true">
         {image && <img className="ax-art-photo" src={image} alt="" />}
