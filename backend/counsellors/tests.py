@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from django.utils import timezone
 
 from rest_framework.test import APITestCase
@@ -140,6 +140,104 @@ class TherapistAvailabilityAPITests(APITestCase):
         self.assertEqual(response.status_code, 201)
         slot = AvailabilitySlot.objects.get(id=response.data['id'])
         self.assertEqual(slot.ends_at - slot.starts_at, timedelta(minutes=50))
+
+    def test_weekly_availability_creates_session_length_slots(self):
+        starts_on = timezone.localdate() + timedelta(days=1)
+        day = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')[starts_on.weekday()]
+
+        response = self.client.post(
+            '/api/counsellors/availability/weekly/',
+            {
+                'days_of_week': [day],
+                'starts_on': starts_on.isoformat(),
+                'start_time': '09:00',
+                'end_time': '12:00',
+                'weeks': 2,
+                'time_zone': 'UTC',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(len(response.data), 6)
+        self.assertEqual(
+            AvailabilitySlot.objects.filter(pattern__isnull=False).count(),
+            6,
+        )
+        self.assertTrue(all(
+            slot.ends_at - slot.starts_at == timedelta(minutes=50)
+            for slot in AvailabilitySlot.objects.filter(pattern__isnull=False)
+        ))
+
+    def test_weekly_availability_rejects_conflicts_without_partial_slots(self):
+        starts_on = timezone.localdate() + timedelta(days=1)
+        day = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')[starts_on.weekday()]
+        conflict_start = timezone.make_aware(datetime.combine(starts_on + timedelta(days=7), time(10)))
+        AvailabilitySlot.objects.create(
+            therapist=self.therapist,
+            starts_at=conflict_start,
+            ends_at=conflict_start + timedelta(minutes=50),
+        )
+
+        response = self.client.post(
+            '/api/counsellors/availability/weekly/',
+            {
+                'days_of_week': [day],
+                'starts_on': starts_on.isoformat(),
+                'start_time': '09:00',
+                'end_time': '12:00',
+                'weeks': 2,
+                'time_zone': 'UTC',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(AvailabilitySlot.objects.count(), 1)
+        self.assertFalse(self.therapist.availability_patterns.exists())
+
+    def test_students_cannot_create_weekly_availability(self):
+        student = User.objects.create_user(
+            email='availability-student@example.com',
+            password='test-password',
+            role=User.Role.STUDENT,
+        )
+        self.client.force_authenticate(user=student)
+
+        response = self.client.post(
+            '/api/counsellors/availability/weekly/',
+            {
+                'days_of_week': ['mon'],
+                'starts_on': (timezone.localdate() + timedelta(days=1)).isoformat(),
+                'start_time': '09:00',
+                'end_time': '12:00',
+                'weeks': 2,
+                'time_zone': 'UTC',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(AvailabilitySlot.objects.count(), 0)
+
+    def test_public_profile_only_lists_future_open_slots(self):
+        now = timezone.now()
+        past = AvailabilitySlot.objects.create(
+            therapist=self.therapist,
+            starts_at=now - timedelta(days=1),
+            ends_at=now - timedelta(days=1) + timedelta(minutes=50),
+        )
+        future = AvailabilitySlot.objects.create(
+            therapist=self.therapist,
+            starts_at=now + timedelta(days=1),
+            ends_at=now + timedelta(days=1) + timedelta(minutes=50),
+        )
+
+        response = self.client.get(f'/api/counsellors/{self.therapist.id}/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([slot['id'] for slot in response.data['slots']], [str(future.id)])
+        self.assertNotIn(str(past.id), [slot['id'] for slot in response.data['slots']])
 
     def test_can_remove_open_slot_but_not_booked_slot(self):
         starts_at = timezone.now() + timedelta(days=2)

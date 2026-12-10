@@ -8,6 +8,16 @@ import { getGreeting } from '../utils/greeting';
 import './TherapistDashboard.css';
 import { SkeletonList } from '../components/Skeleton';
 
+const WEEKDAYS = [
+  { id: 'mon', label: 'Mon' },
+  { id: 'tue', label: 'Tue' },
+  { id: 'wed', label: 'Wed' },
+  { id: 'thu', label: 'Thu' },
+  { id: 'fri', label: 'Fri' },
+  { id: 'sat', label: 'Sat' },
+  { id: 'sun', label: 'Sun' },
+];
+
 function loadDashboard() {
   return Promise.all([
     api.get('/api/bookings/therapist-list/'),
@@ -44,6 +54,12 @@ export default function TherapistDashboard() {
   const [slotDate, setSlotDate] = useState('');
   const [slotTime, setSlotTime] = useState('');
   const [addingSlot, setAddingSlot] = useState(false);
+  const [weeklyDays, setWeeklyDays] = useState([]);
+  const [weeklyStartDate, setWeeklyStartDate] = useState(minimumSlotDate);
+  const [weeklyStartTime, setWeeklyStartTime] = useState('09:00');
+  const [weeklyEndTime, setWeeklyEndTime] = useState('12:00');
+  const [weeklyWeeks, setWeeklyWeeks] = useState('4');
+  const [addingWeekly, setAddingWeekly] = useState(false);
   const [notice, setNotice] = useState({ type: '', text: '' });
 
   const fetchDashboard = useCallback(async () => {
@@ -141,6 +157,34 @@ export default function TherapistDashboard() {
     }
   };
 
+  const handleAddWeeklySlots = async (event) => {
+    event.preventDefault();
+    setAddingWeekly(true);
+    setNotice({ type: '', text: '' });
+    try {
+      const { data } = await api.post('/api/counsellors/availability/weekly/', {
+        days_of_week: weeklyDays,
+        starts_on: weeklyStartDate,
+        start_time: weeklyStartTime,
+        end_time: weeklyEndTime,
+        weeks: Number(weeklyWeeks),
+        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      });
+      setWeeklyDays([]);
+      setNotice({
+        type: 'success',
+        text: `${data.length} bookable slots added using your ${weeklyWeeks}-week schedule.`,
+      });
+      await fetchDashboard();
+    } catch (error) {
+      const data = error.response?.data;
+      const message = typeof data === 'string' ? data : data?.error || data?.detail || Object.values(data || {}).flat().join(' ') || 'Failed to add weekly availability.';
+      setNotice({ type: 'error', text: message });
+    } finally {
+      setAddingWeekly(false);
+    }
+  };
+
   const handleRemoveSlot = async (slotId) => {
     try {
       await api.delete(`/api/counsellors/availability/${slotId}/`);
@@ -218,17 +262,59 @@ export default function TherapistDashboard() {
 
         <div className="therapist-dashboard-grid">
           <section className="panel therapist-dashboard-card">
-            <h2 className="therapist-dashboard-section-title"><CalendarPlus size={20} /> Add availability</h2>
-            <p className="muted-copy therapist-dashboard-intro">Create a slot using your configured session length.</p>
-            <form onSubmit={handleAddSlot} style={{ display: 'grid', gap: '1rem' }}>
-              <label style={labelStyle}>Date
-                <input type="date" min={minimumSlotDate} value={slotDate} onChange={(event) => setSlotDate(event.target.value)} required style={inputStyle} />
-              </label>
-              <label style={labelStyle}>Start time
-                <input type="time" value={slotTime} onChange={(event) => setSlotTime(event.target.value)} required style={inputStyle} />
-              </label>
-              <button type="submit" disabled={addingSlot} style={buttonStyle}>{addingSlot ? 'Adding…' : 'Add slot'}</button>
+            <h2 className="therapist-dashboard-section-title"><CalendarPlus size={20} /> Add weekly availability</h2>
+            <p className="muted-copy therapist-dashboard-intro">Choose the days and hours you’re available. Times use your local timezone, and each bookable session uses your configured session length.</p>
+            <form onSubmit={handleAddWeeklySlots} style={{ display: 'grid', gap: '1rem' }}>
+              <fieldset style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.5rem', margin: 0, padding: 0, border: 0 }}>
+                <legend style={{ ...labelStyle, marginBottom: 8 }}>Days of the week</legend>
+                {WEEKDAYS.map((day) => (
+                  <label key={day.id} style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--ink)', fontSize: '0.9rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={weeklyDays.includes(day.id)}
+                      onChange={() => setWeeklyDays((current) => (
+                        current.includes(day.id) ? current.filter((value) => value !== day.id) : [...current, day.id]
+                      ))}
+                    />
+                    {day.label}
+                  </label>
+                ))}
+              </fieldset>
+              {weeklyDays.length === 0 && <span className="muted-copy">Choose at least one day to create slots.</span>}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '1rem' }}>
+                <label style={labelStyle}>Start date
+                  <input type="date" min={minimumSlotDate} value={weeklyStartDate} onChange={(event) => setWeeklyStartDate(event.target.value)} required style={inputStyle} />
+                </label>
+                <label style={labelStyle}>Repeat for
+                  <select value={weeklyWeeks} onChange={(event) => setWeeklyWeeks(event.target.value)} style={inputStyle}>
+                    {Array.from({ length: 12 }, (_, index) => index + 1).map((weeks) => (
+                      <option key={weeks} value={weeks}>{weeks} {weeks === 1 ? 'week' : 'weeks'}</option>
+                    ))}
+                  </select>
+                </label>
+                <label style={labelStyle}>From
+                  <input type="time" value={weeklyStartTime} onChange={(event) => setWeeklyStartTime(event.target.value)} required style={inputStyle} />
+                </label>
+                <label style={labelStyle}>Until
+                  <input type="time" value={weeklyEndTime} onChange={(event) => setWeeklyEndTime(event.target.value)} required style={inputStyle} />
+                </label>
+              </div>
+              <button type="submit" disabled={addingWeekly || weeklyDays.length === 0} style={buttonStyle}>
+                {addingWeekly ? 'Creating slots…' : 'Add weekly slots'}
+              </button>
             </form>
+            <details style={{ marginTop: '1rem' }}>
+              <summary style={{ color: 'var(--muted)', cursor: 'pointer', fontSize: '0.9rem' }}>Add a single slot instead</summary>
+              <form onSubmit={handleAddSlot} style={{ display: 'grid', gap: '1rem', marginTop: '1rem' }}>
+                <label style={labelStyle}>Date
+                  <input type="date" min={minimumSlotDate} value={slotDate} onChange={(event) => setSlotDate(event.target.value)} required style={inputStyle} />
+                </label>
+                <label style={labelStyle}>Start time
+                  <input type="time" value={slotTime} onChange={(event) => setSlotTime(event.target.value)} required style={inputStyle} />
+                </label>
+                <button type="submit" disabled={addingSlot} style={buttonStyle}>{addingSlot ? 'Adding…' : 'Add one slot'}</button>
+              </form>
+            </details>
             <div className="therapist-availability">
               <h3>Your availability</h3>
               {loading ? <SkeletonList label="Loading slots" rows={2} /> : slots.length === 0 ? <p style={muted}>No slots added yet.</p> : (

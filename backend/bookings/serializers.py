@@ -27,6 +27,8 @@ class BookingCreateSerializer(serializers.ModelSerializer):
 
             if slot.status != AvailabilitySlot.Status.OPEN:
                 raise serializers.ValidationError({"error": "This slot is already booked."})
+            if slot.starts_at <= timezone.now():
+                raise serializers.ValidationError({"error": "This session time has already passed."})
 
             # Guard against stale slot status if an earlier booking left it open.
             if Booking.objects.filter(

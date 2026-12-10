@@ -154,6 +154,23 @@ class BookingCreateTests(TestCase):
         self.slot.refresh_from_db()
         self.assertEqual(self.slot.status, AvailabilitySlot.Status.BOOKED)
 
+    def test_cannot_book_a_past_open_slot(self):
+        starts_at = timezone.now() - timedelta(days=1)
+        slot = AvailabilitySlot.objects.create(
+            therapist=self.slot.therapist,
+            starts_at=starts_at,
+            ends_at=starts_at + timedelta(minutes=50),
+        )
+
+        response = self.client.post(
+            '/api/bookings/create/',
+            {'slot_id': str(slot.id)},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['error'], 'This session time has already passed.')
+
 
 class StudentAppointmentsTests(BookingCreateTests):
     def book(self):

@@ -7,12 +7,14 @@ from .views import (
     TherapistListView,
     TherapistDetailView,
     TherapistAvailabilityView,
+    TherapistWeeklyAvailabilityView,
 )
 
 urlpatterns = [
     path('', TherapistListView.as_view(), name='therapist-list'),
     path('availability/', TherapistAvailabilityView.as_view(), name='therapist-availability'),
     path('availability/create/', TherapistAvailabilityView.as_view(), name='create-slot'),
+    path('availability/weekly/', TherapistWeeklyAvailabilityView.as_view(), name='create-weekly-availability'),
     path('availability/<uuid:pk>/', TherapistAvailabilityView.as_view(), name='remove-slot'),
     path('admin/list/', AdminTherapistListView.as_view(), name='admin-therapist-list'),
     path('admin/create/', AdminTherapistCreateView.as_view(), name='admin-therapist-create'),

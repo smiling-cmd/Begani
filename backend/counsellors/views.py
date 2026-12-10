@@ -20,6 +20,7 @@ from .serializers import (
     TherapistProfileSerializer,
     TherapistDetailSerializer,
     AvailabilitySlotSerializer,
+    WeeklyAvailabilitySerializer,
 )
 
 
@@ -42,7 +43,8 @@ class TherapistDetailView(generics.RetrieveAPIView):
         therapist.open_slots = AvailabilitySlot.objects.filter(
             therapist=therapist,
             status=AvailabilitySlot.Status.OPEN,
-        )
+            starts_at__gt=timezone.now(),
+        ).order_by('starts_at')
         return therapist
 
 
@@ -58,16 +60,18 @@ class TherapistAvailabilityView(APIView):
             return Response({'error': 'Only therapists can manage availability.'}, status=status.HTTP_403_FORBIDDEN)
         slots = AvailabilitySlot.objects.filter(therapist=therapist).exclude(
             status=AvailabilitySlot.Status.REMOVED
-        ).order_by('starts_at')
+        ).filter(starts_at__gt=timezone.now()).order_by('starts_at')
         return Response(AvailabilitySlotSerializer(slots, many=True).data)
 
     def post(self, request):
         therapist = self.get_therapist(request)
         if not therapist:
             return Response({'error': 'Only therapists can add availability.'}, status=status.HTTP_403_FORBIDDEN)
-        serializer = AvailabilitySlotSerializer(data=request.data, context={'request': request})
-        serializer.is_valid(raise_exception=True)
-        slot = serializer.save(therapist=therapist)
+        with transaction.atomic():
+            therapist = TherapistProfile.objects.select_for_update().get(pk=therapist.pk)
+            serializer = AvailabilitySlotSerializer(data=request.data, context={'request': request})
+            serializer.is_valid(raise_exception=True)
+            slot = serializer.save(therapist=therapist)
         return Response(AvailabilitySlotSerializer(slot).data, status=status.HTTP_201_CREATED)
 
     def delete(self, request, pk=None):
@@ -85,6 +89,22 @@ class TherapistAvailabilityView(APIView):
         slot.status = AvailabilitySlot.Status.REMOVED
         slot.save(update_fields=['status'])
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TherapistWeeklyAvailabilityView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        therapist = getattr(request.user, 'therapist_profile', None)
+        if not therapist:
+            return Response(
+                {'error': 'Only therapists can add weekly availability.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        serializer = WeeklyAvailabilitySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        slots = serializer.save(therapist=therapist)
+        return Response(AvailabilitySlotSerializer(slots, many=True).data, status=status.HTTP_201_CREATED)
 
 
 class AdminTherapistListView(generics.ListAPIView):

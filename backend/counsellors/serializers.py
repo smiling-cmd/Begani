@@ -1,8 +1,11 @@
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from rest_framework import serializers
 from django.utils import timezone
-from datetime import timedelta
+from django.db import transaction
 from accounts.models import User
-from .models import TherapistProfile, AvailabilitySlot, TherapistVerification
+from .models import AvailabilityPattern, TherapistProfile, AvailabilitySlot, TherapistVerification
 
 class TherapistProfileSerializer(serializers.ModelSerializer):
     class Meta:
@@ -48,6 +51,97 @@ class AvailabilitySlotSerializer(serializers.ModelSerializer):
             if conflicts.exists():
                 raise serializers.ValidationError('This time overlaps another open slot.')
         return attrs
+
+
+class WeeklyAvailabilitySerializer(serializers.Serializer):
+    DAYS = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
+
+    days_of_week = serializers.ListField(
+        child=serializers.ChoiceField(choices=DAYS),
+        allow_empty=False,
+        max_length=7,
+    )
+    starts_on = serializers.DateField()
+    start_time = serializers.TimeField()
+    end_time = serializers.TimeField()
+    weeks = serializers.IntegerField(min_value=1, max_value=12)
+    time_zone = serializers.CharField(max_length=100)
+
+    def validate(self, attrs):
+        if len(set(attrs['days_of_week'])) != len(attrs['days_of_week']):
+            raise serializers.ValidationError({'days_of_week': 'Choose each day only once.'})
+        if attrs['end_time'] <= attrs['start_time']:
+            raise serializers.ValidationError({'end_time': 'End time must be after start time.'})
+        try:
+            attrs['time_zone_info'] = ZoneInfo(attrs['time_zone'])
+        except (ValueError, ZoneInfoNotFoundError):
+            raise serializers.ValidationError({'time_zone': 'Choose a valid time zone.'})
+        if attrs['starts_on'] < timezone.localdate(timezone.now(), attrs['time_zone_info']):
+            raise serializers.ValidationError({'starts_on': 'Choose today or a future date.'})
+        return attrs
+
+    def create(self, validated_data):
+        therapist = validated_data.pop('therapist')
+        days_of_week = validated_data.pop('days_of_week')
+        starts_on = validated_data.pop('starts_on')
+        start_time = validated_data.pop('start_time')
+        end_time = validated_data.pop('end_time')
+        weeks = validated_data.pop('weeks')
+        validated_data.pop('time_zone')
+        time_zone_info = validated_data.pop('time_zone_info')
+        day_numbers = {self.DAYS.index(day) for day in days_of_week}
+        if therapist.session_length_minutes < 1:
+            raise serializers.ValidationError('The configured session length must be at least one minute.')
+        session_duration = timedelta(minutes=therapist.session_length_minutes)
+        now = timezone.now()
+        generated = []
+
+        for day_offset in range(weeks * 7):
+            slot_date = starts_on + timedelta(days=day_offset)
+            if slot_date.weekday() not in day_numbers:
+                continue
+            cursor = datetime.combine(slot_date, start_time, tzinfo=time_zone_info)
+            end = datetime.combine(slot_date, end_time, tzinfo=time_zone_info)
+            while cursor + session_duration <= end:
+                slot_end = cursor + session_duration
+                if cursor > now:
+                    generated.append((cursor, slot_end))
+                    if len(generated) > 200:
+                        raise serializers.ValidationError('This schedule creates too many sessions. Shorten the hours or number of weeks.')
+                cursor = slot_end
+
+        if not generated:
+            raise serializers.ValidationError('This schedule does not create any future sessions.')
+
+        with transaction.atomic():
+            locked_therapist = TherapistProfile.objects.select_for_update().get(pk=therapist.pk)
+            for starts_at, ends_at in generated:
+                overlaps = AvailabilitySlot.objects.filter(
+                    therapist=locked_therapist,
+                    status__in=(AvailabilitySlot.Status.OPEN, AvailabilitySlot.Status.BOOKED),
+                    starts_at__lt=ends_at,
+                    ends_at__gt=starts_at,
+                )
+                if overlaps.exists():
+                    raise serializers.ValidationError('At least one generated session overlaps existing availability.')
+
+            pattern = AvailabilityPattern.objects.create(
+                therapist=locked_therapist,
+                days_of_week=days_of_week,
+                start_time=start_time,
+                end_time=end_time,
+                weeks=weeks,
+            )
+            return AvailabilitySlot.objects.bulk_create([
+                AvailabilitySlot(
+                    therapist=locked_therapist,
+                    pattern=pattern,
+                    starts_at=starts_at,
+                    ends_at=ends_at,
+                )
+                for starts_at, ends_at in generated
+            ])
+
 
 class TherapistDetailSerializer(serializers.ModelSerializer):
     slots = AvailabilitySlotSerializer(many=True, read_only=True, source='open_slots')
