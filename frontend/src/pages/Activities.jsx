@@ -8,8 +8,22 @@ import PayWithMpesaDialog from '../components/PayWithMpesaDialog';
 import Sidebar from '../components/Sidebar';
 import { AuthContext } from '../context/AuthContext';
 import activitiesPhoto from '../assets/activities.jpeg';
+import readingPhoto from '../assets/pages/wellbeing-reading.webp';
+import mindfulnessPhoto from '../assets/pages/listen-calm.webp';
+import groupPhoto from '../assets/home/thumb-social.webp';
+import outingPhoto from '../assets/pages/wellbeing-hero.webp';
 import './Activities.css';
 import FocusScope from '../components/FocusScope';
+
+const ACTIVITY_IMAGES = {
+  hiking: outingPhoto,
+  group_talk: groupPhoto,
+  mindfulness: mindfulnessPhoto,
+  picnic: outingPhoto,
+  reading_club: readingPhoto,
+  trip: outingPhoto,
+  yoga: mindfulnessPhoto,
+};
 
 const TYPES = {
   hiking: { label: 'Hiking', icon: Mountain },
@@ -231,8 +245,10 @@ export default function Activities() {
 
   const renderArt = (activity) => {
     const { icon: Icon } = typeInfo(activity.type);
+    const image = ACTIVITY_IMAGES[activity.type];
     return (
-      <div className={`ax-art ax-art-${activity.type.replace(/_/g, '-')}`} aria-hidden="true">
+      <div className={`ax-art ax-art-${activity.type.replace(/_/g, '-')}${image ? ' has-photo' : ''}`} aria-hidden="true">
+        {image && <img className="ax-art-photo" src={image} alt="" />}
         <span className="ax-art-orb" />
         <span className="ax-art-hill" />
         <Icon size={38} strokeWidth={1.4} />
