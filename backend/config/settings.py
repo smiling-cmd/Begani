@@ -208,6 +208,15 @@ if os.environ.get('BREVO_API_KEY'):
     EMAIL_BACKEND = 'anymail.backends.brevo.EmailBackend'
     ANYMAIL = {'BREVO_API_KEY': os.environ['BREVO_API_KEY']}
     INSTALLED_APPS = [*INSTALLED_APPS, 'anymail']
+elif os.environ.get('MAILJET_API_KEY') and os.environ.get('MAILJET_SECRET_KEY'):
+    # Mailjet's web API (port 443): verify a single sender address, no domain needed.
+    # DJANGO_DEFAULT_FROM_EMAIL must be that verified sender.
+    EMAIL_BACKEND = 'anymail.backends.mailjet.EmailBackend'
+    ANYMAIL = {
+        'MAILJET_API_KEY': os.environ['MAILJET_API_KEY'],
+        'MAILJET_SECRET_KEY': os.environ['MAILJET_SECRET_KEY'],
+    }
+    INSTALLED_APPS = [*INSTALLED_APPS, 'anymail']
 
 AUTH_USER_MODEL = "accounts.User"
 
