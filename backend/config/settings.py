@@ -200,11 +200,26 @@ EMAIL_PORT = int(os.environ.get('DJANGO_EMAIL_PORT', '25'))
 EMAIL_HOST_USER = os.environ.get('DJANGO_EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('DJANGO_EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = env_bool('DJANGO_EMAIL_USE_TLS', False)
+EMAIL_USE_SSL = env_bool('DJANGO_EMAIL_USE_SSL', False)
 DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL', 'Begani <no-reply@begani.app>')
 
-# Many free hosts block SMTP ports. Brevo's web API (port 443) works everywhere: set BREVO_API_KEY to use it.
-# The sender address in DJANGO_DEFAULT_FROM_EMAIL must be verified in your Brevo account.
-if os.environ.get('BREVO_API_KEY'):
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured('Set only one of DJANGO_EMAIL_USE_TLS or DJANGO_EMAIL_USE_SSL.')
+
+# Brevo's API can remain enabled for existing deployments.
+if EMAIL_BACKEND == 'anymail.backends.mailjet.EmailBackend':
+    MAILJET_API_KEY = os.environ.get('MAILJET_API_KEY', '')
+    MAILJET_SECRET_KEY = os.environ.get('MAILJET_SECRET_KEY', '')
+    if not MAILJET_API_KEY or not MAILJET_SECRET_KEY:
+        raise ImproperlyConfigured(
+            'Set both MAILJET_API_KEY and MAILJET_SECRET_KEY when using the Mailjet email backend.'
+        )
+    ANYMAIL = {
+        'MAILJET_API_KEY': MAILJET_API_KEY,
+        'MAILJET_SECRET_KEY': MAILJET_SECRET_KEY,
+    }
+    INSTALLED_APPS = [*INSTALLED_APPS, 'anymail']
+elif os.environ.get('BREVO_API_KEY'):
     EMAIL_BACKEND = 'anymail.backends.brevo.EmailBackend'
     ANYMAIL = {'BREVO_API_KEY': os.environ['BREVO_API_KEY']}
     INSTALLED_APPS = [*INSTALLED_APPS, 'anymail']
@@ -235,7 +250,7 @@ DARAJA_TRANSACTION_TYPE = os.environ.get('DARAJA_TRANSACTION_TYPE', 'CustomerPay
 # Empty means "same as the shortcode", which is what the sandbox uses.
 DARAJA_PARTY_B = os.environ.get('DARAJA_PARTY_B', '')
 # Safaricom posts the result to this HTTPS URL. The secret in the path stops anyone else posting fake results.
-# Needs a public address (e.g. your Render URL); on localhost leave it, the app checks with Safaricom itself.
+# Needs a public address (e.g. your deployed backend URL); on localhost leave it, the app checks with Safaricom itself.
 DARAJA_CALLBACK_SECRET = os.environ.get('DARAJA_CALLBACK_SECRET', 'change-me')
 DARAJA_CALLBACK_URL = os.environ.get(
     'DARAJA_CALLBACK_URL', f"https://example.com/api/payments/daraja/callback/{DARAJA_CALLBACK_SECRET}/")
@@ -273,7 +288,7 @@ CORS_ALLOWED_ORIGINS = env_list(
     ),
 )
 
-# HTTPS hardening for production (Render/Vercel terminate TLS and tell us via X-Forwarded-Proto).
+# HTTPS hardening for production (the hosting reverse proxy terminates TLS and sets X-Forwarded-Proto).
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', True)

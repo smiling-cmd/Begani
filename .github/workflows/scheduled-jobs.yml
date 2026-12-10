@@ -1,7 +1,7 @@
 # Runs Begani's timed jobs every 5 minutes (expire old requests, escalate urgent ones, purge old data)
-# and keeps the free Render server awake. Needs two repository secrets:
-#   BACKEND_URL  e.g. https://begani-api.onrender.com   (no trailing slash)
-#   CRON_SECRET  the same value as CRON_SECRET on Render
+# Needs two repository secrets:
+#   BACKEND_URL  the deployed backend URL (no trailing slash)
+#   CRON_SECRET  the same value as CRON_SECRET on the backend service
 name: Scheduled jobs
 on:
   schedule:

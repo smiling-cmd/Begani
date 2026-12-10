@@ -38,19 +38,16 @@ cd frontend && npm run lint && npm run build           # lint and production bui
 
 ## Sign-up email codes
 
-New students get a 6-digit code by email (valid 10 minutes, 5 tries). While developing, the code is printed in the backend terminal. For real emails set these before starting the backend:
+New students get a 6-digit code by email (valid 10 minutes, 5 tries). While developing with the console backend, the code is printed in the backend terminal. To send real email through Mailjet, verify a sender address in Mailjet and configure:
 
 ```
-DJANGO_EMAIL_HOST=smtp.gmail.com
-DJANGO_EMAIL_PORT=587
-DJANGO_EMAIL_USE_TLS=True
-DJANGO_EMAIL_HOST_USER=you@gmail.com
-DJANGO_EMAIL_HOST_PASSWORD=<app password>
-DJANGO_DEFAULT_FROM_EMAIL=Begani <you@gmail.com>
-DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+DJANGO_EMAIL_BACKEND=anymail.backends.mailjet.EmailBackend
+MAILJET_API_KEY=<your Mailjet API key>
+MAILJET_SECRET_KEY=<your Mailjet secret key>
+DJANGO_DEFAULT_FROM_EMAIL=Begani <no-reply@your-verified-domain>
 ```
 
-With a Gmail address, use an App Password (Google Account, Security, 2-Step Verification, App passwords), not your normal password.
+Keep both credentials only in environment variables; never commit or paste them into chat. Test delivery with `python manage.py send_test_email you@example.com`.
 
 ## Scheduled jobs
 
