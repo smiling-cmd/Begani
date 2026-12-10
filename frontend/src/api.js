@@ -1,7 +1,9 @@
 import axios from 'axios';
 
-// Use an environment variable for the base URL, falling back to localhost for dev
-const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+const API_BASE_URL = (
+  configuredApiUrl || (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '')
+).replace(/\/$/, '');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -35,6 +37,10 @@ const refreshAccessToken = () => {
 
 // Automatically attach the JWT token to every request
 api.interceptors.request.use((config) => {
+  if (!API_BASE_URL) {
+    return Promise.reject(new Error('VITE_API_URL is not configured for this deployment.'));
+  }
+
   const token = localStorage.getItem('access_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

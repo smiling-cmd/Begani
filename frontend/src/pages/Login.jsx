@@ -20,6 +20,10 @@ export default function Login() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    if (!API_BASE_URL) {
+      setError('Sign-in is not configured. Set VITE_API_URL to the deployed backend URL in Vercel.');
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -39,7 +43,13 @@ export default function Login() {
         navigate('/verify-email', { state: { email: requestError.response.data.email, sendNow: true }, replace: true });
         return;
       }
-      setError('Invalid email or password.');
+      if (!requestError.response) {
+        setError('Could not reach the backend. Check that it is running and VITE_API_URL is correct.');
+      } else if (requestError.response.status >= 500) {
+        setError('The backend encountered an error while signing in. Please try again shortly.');
+      } else {
+        setError('Invalid email or password.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -48,6 +58,10 @@ export default function Login() {
   const handleGoogle = async (credential) => {
     setError('');
     setNotice('');
+    if (!API_BASE_URL) {
+      setError('Sign-in is not configured. Set VITE_API_URL to the deployed backend URL in Vercel.');
+      return;
+    }
     setIsSubmitting(true);
     try {
       const { data } = await axios.post(`${API_BASE_URL}/api/auth/google/`, { credential });
@@ -57,7 +71,11 @@ export default function Login() {
       login(data.access, profile, data.refresh);
       navigate(homeAfterLogin(profile), { replace: true });
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || 'Google sign-in did not work. Please try again.');
+      setError(
+        !requestError.response
+          ? 'Could not reach the backend. Check that it is running and VITE_API_URL is correct.'
+          : requestError.response.data?.detail || 'Google sign-in did not work. Please try again.',
+      );
     } finally {
       setIsSubmitting(false);
     }
