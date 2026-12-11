@@ -2,6 +2,7 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from .otp import is_unverified_student
 from .models import User, StudentProfile
+from .validators import UNIVERSITY_EMAIL_ERROR, is_university_email
 import uuid
 import re
 
@@ -18,6 +19,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     def validate_email(self, value):
         # Normalize the full address before checking for an existing account.
         email = value.strip().lower()
+        if not is_university_email(email):
+            raise serializers.ValidationError(UNIVERSITY_EMAIL_ERROR)
         existing = User.objects.filter(email__iexact=email).first()
         if existing is not None and not is_unverified_student(existing):
             raise serializers.ValidationError("An account with this email already exists.")

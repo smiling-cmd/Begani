@@ -17,6 +17,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny  # <-- Added Al
 from .google_auth import GoogleAuthError, GoogleNotConfigured, GoogleUnavailable, verify_google_credential
 from .models import StudentProfile, User
 from .serializers import UserRegistrationSerializer, UserProfileSerializer
+from .validators import UNIVERSITY_EMAIL_ERROR, is_university_email
 from .otp import can_resend, check_code, is_unverified_student, issue_code
 from .throttles import EmailCodeThrottle, GoogleLoginThrottle, PasswordResetThrottle
 from django.utils import timezone
@@ -223,6 +224,11 @@ class GoogleLoginView(APIView):
         created = False
         user = User.objects.filter(email__iexact=email).first()
         if user is None:
+            if not is_university_email(email):
+                return Response(
+                    {'detail': UNIVERSITY_EMAIL_ERROR},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             user = User.objects.create_user(
                 email=email,
                 password=None,

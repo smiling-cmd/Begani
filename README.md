@@ -15,7 +15,8 @@ administration.
 
 ## Main features
 
-- Student registration with email verification and password reset
+- Student registration with a `.ac.ke` university email, email verification,
+  and password reset
 - TUA AI companion, with conversation retention and encryption
 - Mood check-ins, journalling, insights, and wellbeing exercises
 - School counsellor and private therapist profiles

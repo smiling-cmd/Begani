@@ -57,6 +57,10 @@ export default function Register() {
       setError('Enter a valid email address.');
       return;
     }
+    if (!email.toLowerCase().endsWith('.ac.ke')) {
+      setError('Student accounts must use your university email, ending in .ac.ke.');
+      return;
+    }
     if (formData.password.length < 8) {
       setError('Use a password with at least 8 characters.');
       return;
@@ -137,7 +141,7 @@ export default function Register() {
         />
 
         <AuthField
-          label="Email address *"
+          label="University Email *"
           icon={<Mail size={18} />}
           id="reg-email"
           type="email"
@@ -146,8 +150,8 @@ export default function Register() {
           inputMode="email"
           value={formData.email}
           onChange={handleChange}
-          placeholder="you@example.com"
-          aria-label="Email address"
+          placeholder="you@students.jkuat.ac.ke"
+          aria-label="University Email"
           required
         />
 
