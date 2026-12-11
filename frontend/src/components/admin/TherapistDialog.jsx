@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import api from '../../api';
 import { getErrorMessage } from './adminHelpers';
 import { Modal } from './AdminUi';
@@ -44,6 +44,13 @@ export default function TherapistDialog({ mode, therapistId, onClose, onSaved })
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [hasBookings, setHasBookings] = useState(false);
+  const [profileImage, setProfileImage] = useState(null);
+  const [profileImagePreview, setProfileImagePreview] = useState('');
+  const profileImagePreviewUrl = useRef(null);
+
+  useEffect(() => () => {
+    if (profileImagePreviewUrl.current) URL.revokeObjectURL(profileImagePreviewUrl.current);
+  }, []);
 
   useEffect(() => {
     if (creating) return undefined;
@@ -52,6 +59,7 @@ export default function TherapistDialog({ mode, therapistId, onClose, onSaved })
       .then(({ data }) => {
         if (!active) return;
         setForm(fromServer(data));
+        setProfileImagePreview(data.profile_image || '');
         setStatus(data.status);
         setHasBookings(Boolean(data.has_bookings));
       })
@@ -76,6 +84,20 @@ export default function TherapistDialog({ mode, therapistId, onClose, onSaved })
     }));
   };
 
+  const selectProfileImage = (event) => {
+    const file = event.target.files?.[0] || null;
+    setError('');
+    if (file && file.size > 5 * 1024 * 1024) {
+      event.target.value = '';
+      setError('Therapist photos must be 5 MB or smaller.');
+      return;
+    }
+    if (profileImagePreviewUrl.current) URL.revokeObjectURL(profileImagePreviewUrl.current);
+    setProfileImage(file);
+    profileImagePreviewUrl.current = file ? URL.createObjectURL(file) : null;
+    setProfileImagePreview(profileImagePreviewUrl.current || form.profile_image || '');
+  };
+
   const payload = () => {
     const school = form.type === 'school_counsellor';
     const body = {
@@ -92,6 +114,15 @@ export default function TherapistDialog({ mode, therapistId, onClose, onSaved })
     return body;
   };
 
+  const multipartPayload = () => {
+    const body = new FormData();
+    Object.entries(payload()).forEach(([key, value]) => {
+      if (value !== null && value !== undefined) body.append(key, String(value));
+    });
+    if (profileImage) body.append('profile_image', profileImage);
+    return body;
+  };
+
   const submit = async (event, approveAfter = false) => {
     event?.preventDefault();
     if (busy) return;
@@ -99,11 +130,11 @@ export default function TherapistDialog({ mode, therapistId, onClose, onSaved })
     setError('');
     try {
       if (creating) {
-        const { data } = await api.post('/api/counsellors/admin/create/', payload());
+        const { data } = await api.post('/api/counsellors/admin/create/', multipartPayload());
         onSaved(data, { created: true });
         return;
       }
-      await api.patch(`/api/counsellors/admin/${therapistId}/`, payload());
+      await api.patch(`/api/counsellors/admin/${therapistId}/`, multipartPayload());
       if (approveAfter) await api.post(`/api/counsellors/admin/${therapistId}/approve/`, { action: 'approve' });
       onSaved({}, { approved: approveAfter });
     } catch (requestError) {
@@ -163,6 +194,10 @@ export default function TherapistDialog({ mode, therapistId, onClose, onSaved })
               <label className="admin-form-field"><span>Languages <small>(optional)</small></span>
                 <input name="languages" value={form.languages} onChange={set} maxLength={200} placeholder="English, Kiswahili" /></label>
             </div>
+            <label className="admin-form-field"><span>Profile photo (required, max 5 MB)</span>
+              <input type="file" accept="image/*" onChange={selectProfileImage} required={!form.profile_image && !profileImage} />
+            </label>
+            {profileImagePreview && <img className="ap-image-preview therapist-image-preview" src={profileImagePreview} alt="Therapist profile preview" />}
             <label className="admin-form-field"><span>Location <small>(optional)</small></span>
               <input name="location_text" value={form.location_text} onChange={set} maxLength={255} /></label>
             <label className="admin-form-field"><span>Bio <small>(optional)</small></span>

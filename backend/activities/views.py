@@ -28,6 +28,7 @@ class ActivitySerializer(serializers.ModelSerializer):
             "title",
             "type",
             "description",
+            "image",
             "starts_at",
             "duration_minutes",
             "location_text",
@@ -58,6 +59,7 @@ class AdminActivityCreateSerializer(serializers.ModelSerializer):
             "title",
             "type",
             "description",
+            "image",
             "starts_at",
             "duration_minutes",
             "location_text",
@@ -81,6 +83,11 @@ class AdminActivityCreateSerializer(serializers.ModelSerializer):
     def validate_capacity(self, value):
         if value < 1:
             raise serializers.ValidationError("Capacity must be at least one.")
+        return value
+
+    def validate_image(self, value):
+        if value and value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Activity images must be 5 MB or smaller.")
         return value
 
 

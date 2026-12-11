@@ -212,6 +212,12 @@ files can be copied to the configured bucket with:
 python manage.py upload_media
 ```
 
+Students and admins can optionally add a profile photo in Settings. Therapist
+photos are required when an admin creates or approves a therapist. Admins can
+also upload an optional photo for each activity; uploaded activity photos take
+precedence over the built-in activity artwork. Profile and activity photo
+uploads are limited to 5 MB.
+
 ## Deployment
 
 The current deployment layout uses:

@@ -1,5 +1,10 @@
 from datetime import date, datetime, time, timedelta
+from io import BytesIO
+from tempfile import TemporaryDirectory
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.utils import timezone
+from PIL import Image
 
 from rest_framework.test import APITestCase
 
@@ -7,6 +12,16 @@ from accounts.models import User
 from .models import AvailabilitySlot, TherapistProfile, TherapistVerification
 
 
+def png_upload(filename='therapist.png'):
+    image = BytesIO()
+    Image.new('RGB', (1, 1), color='blue').save(image, format='PNG')
+    return SimpleUploadedFile(filename, image.getvalue(), content_type='image/png')
+
+
+@override_settings(STORAGES={
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+})
 class AdminTherapistAPITests(APITestCase):
     def setUp(self):
         self.admin = User.objects.create_user(
@@ -77,6 +92,8 @@ class AdminTherapistAPITests(APITestCase):
         self.assertEqual(self.therapist.status, TherapistProfile.Status.PENDING)
 
     def test_admin_can_approve_and_reject_therapists(self):
+        self.therapist.profile_image = 'therapist_profiles/test.png'
+        self.therapist.save(update_fields=['profile_image'])
         TherapistVerification.objects.create(
             therapist=self.therapist,
             registration_body='Professional Board',
@@ -109,7 +126,69 @@ class AdminTherapistAPITests(APITestCase):
         self.therapist.refresh_from_db()
         self.assertEqual(self.therapist.status, TherapistProfile.Status.SUSPENDED)
 
+    def test_approval_requires_a_profile_photo(self):
+        TherapistVerification.objects.create(
+            therapist=self.therapist,
+            registration_body='Professional Board',
+            registration_number='REG-123',
+            licence_expiry=date(2030, 1, 1),
+            register_checked=True,
+            licence_current=True,
+            category_matches=True,
+            id_matched=True,
+            certificates_seen=True,
+        )
+        self.client.force_authenticate(user=self.admin)
 
+        response = self.client.post(
+            f'/api/counsellors/admin/{self.therapist.id}/approve/',
+            {'action': 'approve'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('profile photo', response.data['error'])
+
+    def test_admin_must_upload_a_therapist_photo_when_creating_account(self):
+        self.client.force_authenticate(user=self.admin)
+        media_dir = TemporaryDirectory()
+        self.addCleanup(media_dir.cleanup)
+        override = override_settings(MEDIA_ROOT=media_dir.name)
+        override.enable()
+        self.addCleanup(override.disable)
+        payload = {
+            'email': 'new-therapist@example.com',
+            'full_name': 'New Therapist',
+            'display_name': 'New Therapist',
+            'type': 'private',
+            'category': 'counsellor',
+            'format': 'online',
+            'fee_kes': '500',
+            'registration_body': 'Professional Board',
+            'registration_number': 'REG-NEW',
+            'licence_expiry': '2030-01-01',
+            'profile_image': png_upload(),
+        }
+
+        missing_photo = self.client.post(
+            '/api/counsellors/admin/create/',
+            {key: value for key, value in payload.items() if key != 'profile_image'},
+            format='multipart',
+        )
+        self.assertEqual(missing_photo.status_code, 400)
+        self.assertIn('profile_image', missing_photo.data)
+
+        response = self.client.post('/api/counsellors/admin/create/', payload, format='multipart')
+
+        self.assertEqual(response.status_code, 201)
+        created = TherapistProfile.objects.get(user__email='new-therapist@example.com')
+        self.assertTrue(created.profile_image.name)
+
+
+@override_settings(STORAGES={
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+})
 class TherapistAvailabilityAPITests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(
@@ -125,9 +204,34 @@ class TherapistAvailabilityAPITests(APITestCase):
             display_name='Available therapist',
             format=TherapistProfile.Format.ONLINE,
             session_length_minutes=50,
+            profile_image='therapist_profiles/test.png',
             status=TherapistProfile.Status.APPROVED,
         )
         self.client.force_authenticate(user=self.user)
+
+    def test_public_therapist_list_requires_a_profile_photo(self):
+        student = User.objects.create_user(
+            email='photo-required-student@example.com',
+            password='test-password',
+            role=User.Role.STUDENT,
+            is_active=True,
+        )
+        self.therapist.profile_image = ''
+        self.therapist.save(update_fields=['profile_image'])
+        self.client.force_authenticate(user=student)
+
+        hidden = self.client.get('/api/counsellors/')
+
+        self.assertEqual(hidden.status_code, 200)
+        self.assertEqual(hidden.data, [])
+
+        self.therapist.profile_image = 'therapist_profiles/test.png'
+        self.therapist.save(update_fields=['profile_image'])
+
+        visible = self.client.get('/api/counsellors/')
+
+        self.assertEqual(visible.status_code, 200)
+        self.assertEqual(len(visible.data), 1)
 
     def test_can_create_slot_using_configured_session_length(self):
         starts_at = timezone.now() + timedelta(days=1)

@@ -54,12 +54,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
     class_group = serializers.CharField(source='student_profile.class_group.name', read_only=True)
     full_name = serializers.CharField(max_length=150, required=False, allow_blank=False)
     photo = serializers.SerializerMethodField()
+    photo_upload = serializers.ImageField(required=False, write_only=True)
     therapist_type = serializers.SerializerMethodField()
     has_earnings = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ('id', 'email', 'role', 'phone', 'full_name', 'alias', 'class_group', 'photo', 'therapist_type', 'has_earnings')
+        fields = ('id', 'email', 'role', 'phone', 'full_name', 'alias', 'class_group', 'photo', 'photo_upload', 'therapist_type', 'has_earnings')
         read_only_fields = ('id', 'email', 'role', 'therapist_type', 'has_earnings')
 
     def get_therapist_type(self, instance):
@@ -72,12 +73,32 @@ class UserProfileSerializer(serializers.ModelSerializer):
         return bool(profile and profile.type != profile.Type.SCHOOL)
 
     def get_photo(self, instance):
-        profile = StudentProfile.objects.filter(user=instance).only('photo').first()
-        if not profile or not profile.photo:
+        if instance.role == User.Role.STUDENT:
+            profile = getattr(instance, 'student_profile', None)
+            photo = profile.photo if profile else None
+        elif instance.role == User.Role.THERAPIST:
+            profile = getattr(instance, 'therapist_profile', None)
+            photo = profile.profile_image if profile else None
+        else:
+            photo = instance.profile_photo
+
+        if not photo:
             return None
-        photo_url = profile.photo.url
+        photo_url = photo.url
         request = self.context.get('request')
         return request.build_absolute_uri(photo_url) if request else photo_url
+
+    def validate_photo_upload(self, value):
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Profile photos must be 5 MB or smaller.")
+        instance = self.instance
+        if instance is None:
+            return value
+        if instance.role == User.Role.STUDENT and not hasattr(instance, 'student_profile'):
+            raise serializers.ValidationError("Student profile not found.")
+        if instance.role == User.Role.THERAPIST and not hasattr(instance, 'therapist_profile'):
+            raise serializers.ValidationError("Therapist profile not found.")
+        return value
 
     def validate_alias(self, value):
         alias = value.strip()
@@ -105,9 +126,22 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         alias = validated_data.pop('alias', None)
+        photo_upload = validated_data.pop('photo_upload', None)
         instance = super().update(instance, validated_data)
         if alias is not None:
             profile = StudentProfile.objects.get(user=instance)
             profile.alias = alias
             profile.save(update_fields=['alias'])
+        if photo_upload is not None:
+            if instance.role == User.Role.STUDENT:
+                profile = instance.student_profile
+                profile.photo = photo_upload
+                profile.save(update_fields=['photo'])
+            elif instance.role == User.Role.THERAPIST:
+                profile = instance.therapist_profile
+                profile.profile_image = photo_upload
+                profile.save(update_fields=['profile_image'])
+            else:
+                instance.profile_photo = photo_upload
+                instance.save(update_fields=['profile_photo'])
         return instance

@@ -273,7 +273,7 @@ export default function Activities() {
 
   const renderArt = (activity) => {
     const { icon: Icon } = typeInfo(activity.type);
-    const image = activityImages.get(activity.id);
+    const image = activity.image || activityImages.get(activity.id);
     return (
       <div className={`ax-art ax-art-${activity.type.replace(/_/g, '-')}${image ? ' has-photo' : ''}`} aria-hidden="true">
         {image && <img className="ax-art-photo" src={image} alt="" />}

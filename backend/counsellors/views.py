@@ -29,10 +29,16 @@ class TherapistListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return TherapistProfile.objects.filter(status='approved')
+        return TherapistProfile.objects.filter(
+            status=TherapistProfile.Status.APPROVED,
+            profile_image__isnull=False,
+        ).exclude(profile_image='')
 
 class TherapistDetailView(generics.RetrieveAPIView):
-    queryset = TherapistProfile.objects.filter(status='approved')
+    queryset = TherapistProfile.objects.filter(
+        status=TherapistProfile.Status.APPROVED,
+        profile_image__isnull=False,
+    ).exclude(profile_image='')
     serializer_class = TherapistDetailSerializer
     permission_classes = [IsAuthenticated]
 
@@ -128,6 +134,8 @@ class AdminTherapistApproveView(APIView):
         if action == 'approve':
             verification = getattr(therapist, 'verification', None)
             missing = []
+            if not therapist.profile_image:
+                missing.append('profile photo')
             if not verification:
                 missing.append('verification record')
             else:
@@ -192,6 +200,7 @@ class AdminTherapistCreateView(APIView):
                 title=d.get('title', ''), bio=d.get('bio', ''), approach=d.get('approach', ''),
                 languages=d.get('languages', ''), session_length_minutes=d.get('session_length_minutes', 50),
                 format=d['format'], location_text=d.get('location_text', ''), fee_kes=d.get('fee_kes'),
+                profile_image=d['profile_image'],
                 status=TherapistProfile.Status.PENDING,
             )
             TherapistVerification.objects.create(
@@ -200,7 +209,7 @@ class AdminTherapistCreateView(APIView):
             )
         log_admin_action(request, 'therapist.create', 'TherapistProfile', profile.id)
         return Response(
-            {'therapist': AdminTherapistDetailSerializer(profile).data, 'temporary_password': temp_password},
+            {'therapist': AdminTherapistDetailSerializer(profile, context={'request': request}).data, 'temporary_password': temp_password},
             status=status.HTTP_201_CREATED,
         )
 
@@ -210,16 +219,16 @@ class AdminTherapistDetailView(APIView):
 
     def get(self, request, pk):
         therapist = get_object_or_404(TherapistProfile.objects.select_related('user'), id=pk)
-        return Response(AdminTherapistDetailSerializer(therapist).data)
+        return Response(AdminTherapistDetailSerializer(therapist, context={'request': request}).data)
 
     def patch(self, request, pk):
         therapist = get_object_or_404(TherapistProfile.objects.select_related('user'), id=pk)
-        serializer = AdminTherapistDetailSerializer(therapist, data=request.data, partial=True)
+        serializer = AdminTherapistDetailSerializer(therapist, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
         log_admin_action(request, 'therapist.update', 'TherapistProfile', therapist.id)
         therapist.refresh_from_db()
-        return Response(AdminTherapistDetailSerializer(therapist).data)
+        return Response(AdminTherapistDetailSerializer(therapist, context={'request': request}).data)
 
     def delete(self, request, pk):
         therapist = get_object_or_404(TherapistProfile.objects.select_related('user'), id=pk)

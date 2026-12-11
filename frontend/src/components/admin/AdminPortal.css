@@ -14,6 +14,8 @@
 .ap-danger { background: #b3261e !important; border-color: #b3261e !important; color: #fff !important; }
 .ap-secret { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; background: color-mix(in srgb, var(--forest) 6%, var(--card)); }
 .ap-secret code { font-size: 18px; letter-spacing: .04em; color: var(--heading); word-break: break-all; }
+.ap-image-preview { display: block; width: min(100%, 360px); max-height: 220px; border: 1px solid var(--line); border-radius: 14px; object-fit: cover; }
+.therapist-image-preview { width: 110px; height: 110px; border-radius: 50%; }
 
 .ap-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .ap-filters { display: flex; flex-wrap: wrap; gap: 8px; }

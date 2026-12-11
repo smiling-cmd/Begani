@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../api';
 import { CalendarPlus, Mountain, Pencil, UsersRound } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
@@ -29,9 +29,30 @@ function ActivityForm({ activity, onClose, onSaved }) {
   } : emptyForm));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(activity?.image || '');
+  const imagePreviewUrl = useRef(null);
+
+  useEffect(() => () => {
+    if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current);
+  }, []);
 
   const update = (event) => {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+    setError('');
+  };
+
+  const selectImage = (event) => {
+    const file = event.target.files?.[0] || null;
+    if (file && file.size > 5 * 1024 * 1024) {
+      event.target.value = '';
+      setError('Activity images must be 5 MB or smaller.');
+      return;
+    }
+    if (imagePreviewUrl.current) URL.revokeObjectURL(imagePreviewUrl.current);
+    setImageFile(file);
+    imagePreviewUrl.current = file ? URL.createObjectURL(file) : null;
+    setImagePreview(imagePreviewUrl.current || activity?.image || '');
     setError('');
   };
 
@@ -49,9 +70,12 @@ function ActivityForm({ activity, onClose, onSaved }) {
       ...form, starts_at: start.toISOString(), duration_minutes: Number(form.duration_minutes),
       capacity: Number(form.capacity), fee_kes: Number(form.fee_kes),
     };
+    const body = new FormData();
+    Object.entries(payload).forEach(([key, value]) => body.append(key, String(value)));
+    if (imageFile) body.append('image', imageFile);
     try {
-      if (editing) await api.patch(`/api/activities/admin/${activity.id}/`, payload);
-      else await api.post('/api/activities/admin/create/', payload);
+      if (editing) await api.patch(`/api/activities/admin/${activity.id}/`, body);
+      else await api.post('/api/activities/admin/create/', body);
       onSaved(editing ? 'Activity updated.' : 'Activity published. Students can now find it in Activities.');
     } catch (requestError) {
       setError(getErrorMessage(requestError, 'Could not save the activity. Please try again.'));
@@ -72,6 +96,10 @@ function ActivityForm({ activity, onClose, onSaved }) {
         </div>
         <label className="admin-form-field"><span>Description</span>
           <textarea name="description" value={form.description} onChange={update} rows="4" /></label>
+        <label className="admin-form-field"><span>Activity photo <small>(optional, max 5 MB)</small></span>
+          <input type="file" accept="image/*" onChange={selectImage} />
+        </label>
+        {imagePreview && <img className="ap-image-preview" src={imagePreview} alt="Activity photo preview" />}
         <label className="admin-form-field"><span>Location</span>
           <input name="location_text" value={form.location_text} onChange={update} maxLength={255} required /></label>
         <div className="ap-grid">

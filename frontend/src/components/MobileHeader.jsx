@@ -142,7 +142,7 @@ export default function MobileHeader() {
           )}
         </div>
         <Link className="mobile-profile-button" to="/settings" aria-label="Open profile and settings" title={profileName}>
-          {profileInitial}
+          {user?.photo ? <img src={user.photo} alt="" /> : profileInitial}
         </Link>
       </div>
     </header>

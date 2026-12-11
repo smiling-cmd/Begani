@@ -25,6 +25,7 @@ class Activity(models.Model):
     title = models.CharField(max_length=200)
     type = models.CharField(max_length=30, choices=Type.choices)
     description = models.TextField(blank=True)
+    image = models.ImageField(upload_to="activities/", blank=True, null=True)
     
     starts_at = models.DateTimeField()
     duration_minutes = models.PositiveIntegerField(default=60)

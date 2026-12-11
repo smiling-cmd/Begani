@@ -1,10 +1,21 @@
 from datetime import timedelta
+from io import BytesIO
+from tempfile import TemporaryDirectory
 
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.utils import timezone
+from PIL import Image
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import StudentProfile, User
 from .models import Activity, ActivityRegistration
+
+
+def png_upload(filename="activity.png"):
+    image = BytesIO()
+    Image.new("RGB", (1, 1), color="orange").save(image, format="PNG")
+    return SimpleUploadedFile(filename, image.getvalue(), content_type="image/png")
 
 
 class ActivityListTests(APITestCase):
@@ -128,6 +139,10 @@ class ActivityRegistrationTests(APITestCase):
         self.assertEqual(ActivityRegistration.objects.filter(activity=self.activity).count(), 1)
 
 
+@override_settings(STORAGES={
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
 class AdminActivityCreateTests(APITestCase):
     def setUp(self):
         self.admin = User.objects.create_user(
@@ -173,6 +188,36 @@ class AdminActivityCreateTests(APITestCase):
         student_activities = self.client.get("/api/activities/")
         self.assertEqual(student_activities.status_code, 200)
         self.assertEqual(student_activities.data[0]["title"], "Campus yoga")
+
+    def test_admin_can_upload_activity_photo_for_students(self):
+        media_dir = TemporaryDirectory()
+        self.addCleanup(media_dir.cleanup)
+        override = override_settings(MEDIA_ROOT=media_dir.name)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.client.force_authenticate(user=self.admin)
+        starts_at = timezone.now() + timedelta(days=2)
+
+        response = self.client.post(
+            "/api/activities/admin/create/",
+            {
+                "title": "Campus painting",
+                "type": Activity.Type.PAINTING,
+                "starts_at": starts_at.isoformat(),
+                "duration_minutes": "75",
+                "location_text": "Campus hall",
+                "capacity": "20",
+                "fee_kes": "0",
+                "image": png_upload(),
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertIn("/media/activities/", response.data["image"])
+        self.client.force_authenticate(user=self.student)
+        student_response = self.client.get("/api/activities/")
+        self.assertEqual(student_response.data[0]["image"], response.data["image"])
 
     def test_non_admin_cannot_create_activities(self):
         self.client.force_authenticate(user=self.student)

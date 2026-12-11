@@ -1,17 +1,29 @@
 import json
 import re
+from io import BytesIO
+from tempfile import TemporaryDirectory
 from datetime import timedelta
 from typing import cast
 from unittest import mock
 
 from django.core import mail
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponse
+from django.test import override_settings
+from PIL import Image
 from rest_framework.test import APIClient, APITestCase
 
 from django.utils import timezone
 
+from counsellors.models import TherapistProfile
 from .models import StudentProfile, User, VerificationCode
+
+
+def png_upload(filename="profile.png"):
+    image = BytesIO()
+    Image.new("RGB", (1, 1), color="green").save(image, format="PNG")
+    return SimpleUploadedFile(filename, image.getvalue(), content_type="image/png")
 
 
 class RegistrationSignInTests(APITestCase):
@@ -74,6 +86,10 @@ class RegistrationSignInTests(APITestCase):
         self.assertEqual(rejected.status_code, 400)
 
 
+@override_settings(STORAGES={
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
 class UserProfileUpdateTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(
@@ -157,6 +173,54 @@ class UserProfileUpdateTests(APITestCase):
             response.data["photo"],
             "http://testserver/media/student_photos/profile.jpg",
         )
+
+    def test_profile_photo_upload_works_for_student_therapist_and_admin(self):
+        media_dir = TemporaryDirectory()
+        self.addCleanup(media_dir.cleanup)
+        override = override_settings(MEDIA_ROOT=media_dir.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+        student = User.objects.create_user(
+            email="photo-upload-student@example.com",
+            password="test-password",
+            role=User.Role.STUDENT,
+        )
+        student_profile = StudentProfile.objects.create(user=student, alias="PhotoUploadStudent")
+        therapist = User.objects.create_user(
+            email="photo-upload-therapist@example.com",
+            password="test-password",
+            role=User.Role.THERAPIST,
+        )
+        therapist_profile = TherapistProfile.objects.create(
+            user=therapist,
+            type=TherapistProfile.Type.PRIVATE,
+            category=TherapistProfile.Category.COUNSELLOR,
+            display_name="Photo Upload Therapist",
+            format=TherapistProfile.Format.ONLINE,
+        )
+        admin = User.objects.create_user(
+            email="photo-upload-admin@example.com",
+            password="test-password",
+            role=User.Role.ADMIN,
+        )
+
+        for user, profile, field_name in (
+            (student, student_profile, "photo"),
+            (therapist, therapist_profile, "profile_image"),
+            (admin, admin, "profile_photo"),
+        ):
+            with self.subTest(role=user.role):
+                self.client.force_authenticate(user=user)
+                response = self.client.patch(
+                    "/api/auth/me/update/",
+                    {"photo_upload": png_upload()},
+                    format="multipart",
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.data["photo"].startswith("http://testserver/media/"))
+                profile.refresh_from_db()
+                self.assertTrue(getattr(profile, field_name).name)
 
     def test_student_can_set_a_distinct_public_alias(self):
         student = User.objects.create_user(

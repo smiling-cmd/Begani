@@ -159,7 +159,9 @@ export default function Sidebar() {
           className="sidebar-user"
           title={user?.alias ? 'Counsellors see you by this alias, not your name.' : 'Settings'}
         >
-          <div className="user-avatar" aria-hidden="true"><UserRound size={16} /></div>
+          <div className="user-avatar" aria-hidden="true">
+            {user?.photo ? <img src={user.photo} alt="" /> : <UserRound size={16} />}
+          </div>
           <div className="user-copy">
             <strong>{user?.alias || user?.full_name || user?.email || 'User'}</strong>
             <small>{user?.alias ? `${user.role} · alias` : user?.role}</small>

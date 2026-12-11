@@ -218,6 +218,7 @@ class AdminTherapistCreateSerializer(serializers.Serializer):
     languages = serializers.CharField(max_length=200, required=False, allow_blank=True)
     bio = serializers.CharField(required=False, allow_blank=True)
     approach = serializers.CharField(required=False, allow_blank=True)
+    profile_image = serializers.ImageField()
     registration_body = serializers.CharField(max_length=100)
     registration_number = serializers.CharField(max_length=100)
     licence_expiry = serializers.DateField()
@@ -226,6 +227,11 @@ class AdminTherapistCreateSerializer(serializers.Serializer):
         value = value.strip().lower()
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError('An account with this email already exists.')
+        return value
+
+    def validate_profile_image(self, value):
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Therapist photos must be 5 MB or smaller.")
         return value
 
     def validate(self, attrs):
@@ -247,13 +253,14 @@ class AdminTherapistDetailSerializer(serializers.ModelSerializer):
     certificates_seen = serializers.BooleanField(source='verification.certificates_seen', required=False)
     verified_at = serializers.DateTimeField(source='verification.verified_at', read_only=True, required=False)
     has_bookings = serializers.SerializerMethodField()
+    profile_image = serializers.ImageField(required=False)
 
     class Meta:
         model = TherapistProfile
         fields = (
             'id', 'email', 'full_name', 'phone', 'display_name', 'title', 'type', 'category', 'format',
             'fee_kes', 'session_length_minutes', 'location_text', 'languages', 'bio', 'approach', 'status',
-            'registration_body', 'registration_number', 'licence_expiry', *VERIFICATION_CHECKS,
+            'profile_image', 'registration_body', 'registration_number', 'licence_expiry', *VERIFICATION_CHECKS,
             'verified_at', 'has_bookings',
         )
         read_only_fields = ('id', 'status')
@@ -263,6 +270,11 @@ class AdminTherapistDetailSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         return _validate_type_rules(attrs, self.instance)
+
+    def validate_profile_image(self, value):
+        if value and value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Therapist photos must be 5 MB or smaller.")
+        return value
 
     def update(self, instance, validated_data):
         user_data = validated_data.pop('user', {})
