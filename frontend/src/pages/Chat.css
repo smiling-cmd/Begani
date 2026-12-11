@@ -64,3 +64,21 @@
 .chat-thread-list .is-unread .chat-thread-copy strong { font-weight: 800; }
 .chat-thread-list .is-unread .chat-thread-copy span { color: var(--ink); font-weight: 600; }
 .chat-unread-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--forest, #234a3a); color: #fff; font-size: 11px; font-weight: 800; }
+
+.chat-free-note,
+.chat-locked-note {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  color: var(--text-muted, #5b6470);
+}
+
+.chat-locked-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background: rgba(217, 119, 6, 0.12);
+  color: inherit;
+  border-top: 1px solid rgba(217, 119, 6, 0.3);
+}

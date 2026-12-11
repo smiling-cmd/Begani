@@ -17,9 +17,36 @@ class ChatThreadSerializer(serializers.ModelSerializer):
     messages = ChatMessageSerializer(many=True, read_only=True)
     unread_count = serializers.IntegerField(read_only=True, default=0)
 
+    chat_locked = serializers.SerializerMethodField()
+    lock_reason = serializers.SerializerMethodField()
+    free_messages_left = serializers.SerializerMethodField()
+    free_messages_total = serializers.SerializerMethodField()
+
     class Meta:
         model = ChatThread
-        fields = ("id", "therapist_name", "student_alias", "messages", "unread_count")
+        fields = (
+            "id", "therapist_name", "student_alias", "messages", "unread_count",
+            "chat_locked", "lock_reason", "free_messages_left", "free_messages_total",
+        )
+
+    def _status(self, obj):
+        cache = self.context.setdefault("_chat_status", {})
+        if obj.pk not in cache:
+            request = self.context.get("request")
+            cache[obj.pk] = obj.chat_status(request.user) if request else {}
+        return cache[obj.pk]
+
+    def get_chat_locked(self, obj):
+        return self._status(obj).get("chat_locked", False)
+
+    def get_lock_reason(self, obj):
+        return self._status(obj).get("lock_reason", "")
+
+    def get_free_messages_left(self, obj):
+        return self._status(obj).get("free_messages_left")
+
+    def get_free_messages_total(self, obj):
+        return self._status(obj).get("free_messages_total")
 
 
 class SendMessageSerializer(serializers.Serializer):

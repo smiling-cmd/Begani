@@ -60,6 +60,34 @@ class ChatThread(models.Model):
                 return "locked"
         return "open"
 
+    def chat_status(self, sender_user):
+        """What the chat screen shows: lock state, why it is locked, and free messages left.
+
+        free_messages_left is only set while the free-message limit is what decides
+        (no booking and no priority request is in play).
+        """
+        from bookings.models import Booking
+
+        state = self.lock_state(sender_user)
+        bookings = Booking.objects.filter(student=self.student, therapist=self.therapist)
+        awaiting = bookings.filter(status="requested").exists()
+        booking_decides = bookings.filter(status__in=["requested", "confirmed"]).exists()
+        free_left = None
+        if self.intro_limit is not None and not booking_decides:
+            sent = ChatMessage.objects.filter(
+                thread=self, sender=sender_user, kind=ChatMessage.Kind.TEXT
+            ).count()
+            free_left = max(self.intro_limit - sent, 0)
+        reason = ""
+        if state == "locked":
+            reason = "awaiting_confirmation" if awaiting else "free_limit"
+        return {
+            "chat_locked": state == "locked",
+            "lock_reason": reason,
+            "free_messages_left": free_left,
+            "free_messages_total": self.intro_limit,
+        }
+
     def __str__(self):
         return f"{self.student.alias} / {self.therapist.display_name}"
 

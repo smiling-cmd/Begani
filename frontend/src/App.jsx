@@ -30,6 +30,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Resources = lazy(() => import('./pages/Resources'));
 const Activities = lazy(() => import('./pages/Activities'));
 const Wellbeing = lazy(() => import('./pages/Wellbeing'));
+const Journal = lazy(() => import('./pages/Journal'));
 const Calendar = lazy(() => import('./pages/Calendar'));
 const Appointments = lazy(() => import('./pages/Appointments'));
 const ChatInbox = lazy(() => import('./pages/ChatInbox'));
@@ -95,6 +96,7 @@ function App() {
           <Route path="/resources" element={<ProtectedRoute><Resources /></ProtectedRoute>} />
           <Route path="/activities" element={<ProtectedRoute><Activities /></ProtectedRoute>} />
           <Route path="/wellbeing" element={<ProtectedRoute><Wellbeing /></ProtectedRoute>} />
+          <Route path="/journal" element={<ProtectedRoute allowedRoles={['student']}><Journal /></ProtectedRoute>} />
           <Route path="/appointments" element={<ProtectedRoute allowedRoles={['student']}><Appointments /></ProtectedRoute>} />
           <Route path="/calendar" element={<ProtectedRoute allowedRoles={['student']}><Calendar /></ProtectedRoute>} />
           <Route path="/chats" element={<ProtectedRoute><ChatInbox /></ProtectedRoute>} />

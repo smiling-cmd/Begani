@@ -10,6 +10,7 @@ import {
   Heart,
   Home as HomeIcon,
   Leaf,
+  PenLine,
   LogOut,
   MessageCircle,
   Mountain,
@@ -141,6 +142,7 @@ export default function Sidebar() {
             <NavGroup label="Wellbeing" />
             <NavItem icon={<Heart size={18} color={location.pathname === '/support' ? 'white' : '#E07A5F'} />} label="Find Support" to="/support" active={location.pathname === '/support'} />
             <NavItem icon={<Leaf size={18} />} label="Wellbeing" to="/wellbeing" active={location.pathname === '/wellbeing'} />
+            <NavItem icon={<PenLine size={18} />} label="Journal" to="/journal" active={location.pathname === '/journal'} />
             <NavItem icon={<Mountain size={18} />} label="Activities" to="/activities" active={location.pathname === '/activities'} />
             <NavItem icon={<BookOpen size={18} />} label="Resources" to="/resources" active={location.pathname === '/resources'} />
             <NavGroup label="Preferences" />

@@ -57,17 +57,6 @@ const TOOLS = [
 ];
 const TOOL_BY_HASH = Object.fromEntries(TOOLS.map((tool) => [tool.hash, tool.id]));
 
-function getErrorMessage(error, fallback) {
-  const detail = error.response?.data?.detail || error.response?.data;
-  if (typeof detail === 'string') return detail;
-  if (Array.isArray(detail)) return detail.join(' ');
-  if (detail && typeof detail === 'object') {
-    const messages = Object.values(detail).flat().filter((message) => typeof message === 'string');
-    if (messages.length) return messages.join(' ');
-  }
-  return fallback;
-}
-
 function formatDate(value) {
   return new Date(value).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
@@ -78,14 +67,8 @@ export default function Wellbeing() {
   const { hash } = useLocation();
   const { token } = useContext(AuthContext);
   const [checkins, setCheckins] = useState([]);
-  const [journalEntries, setJournalEntries] = useState([]);
   const [loadingMoods, setLoadingMoods] = useState(true);
-  const [loadingJournal, setLoadingJournal] = useState(true);
   const [moodError, setMoodError] = useState('');
-  const [journalError, setJournalError] = useState('');
-  const [journalDraft, setJournalDraft] = useState('');
-  const [savingJournal, setSavingJournal] = useState(false);
-  const [journalSaved, setJournalSaved] = useState(false);
 
   // Which tool is open. A link such as /wellbeing#study-focus opens that tool; picking a tile afterwards wins.
   const hashTool = TOOL_BY_HASH[hash.slice(1)];
@@ -121,12 +104,6 @@ export default function Wellbeing() {
       .catch(() => { if (active) setMoodError('Could not load your check-ins. Please try again later.'); })
       .finally(() => { if (active) setLoadingMoods(false); });
 
-    api.get('/api/wellbeing/journals/')
-      .then(({ data }) => {
-        if (active) setJournalEntries(Array.isArray(data) ? data : data.results || []);
-      })
-      .catch(() => { if (active) setJournalError('Could not load your journal entries.'); })
-      .finally(() => { if (active) setLoadingJournal(false); });
 
     return () => { active = false; };
   }, [token]);
@@ -160,29 +137,6 @@ export default function Wellbeing() {
     : checkins.length
       ? 'One more check-in and your weekly trend will appear here.'
       : 'Do a check-in on Home and your week will start to take shape here.';
-
-  const saveJournalBody = async (body) => {
-    const { data } = await api.post('/api/wellbeing/journals/', { body });
-    setJournalEntries((current) => [data, ...current]);
-  };
-
-  const handleSaveJournal = async (event) => {
-    event.preventDefault();
-    const body = journalDraft.trim();
-    if (!body || savingJournal) return;
-    setSavingJournal(true);
-    setJournalError('');
-    try {
-      await saveJournalBody(body);
-      setJournalDraft('');
-      setJournalSaved(true);
-      window.setTimeout(() => setJournalSaved(false), 3000);
-    } catch (error) {
-      setJournalError(getErrorMessage(error, 'Could not save your entry. Please try again.'));
-    } finally {
-      setSavingJournal(false);
-    }
-  };
 
   const renderTool = (id) => {
     switch (id) {
@@ -320,29 +274,12 @@ export default function Wellbeing() {
         </section>
 
         <div className="wb-row wb-row--journal">
-          <section className="panel journal-panel wb-journal">
+          <section className="panel wb-journal-link" aria-labelledby="journal-link-title">
             <div className="wb-title">
               <span className="wb-title-icon" aria-hidden="true"><BookOpen size={19} /></span>
-              <div><h2>Your journal</h2><p>What would make tomorrow a little easier?</p></div>
+              <div><h2 id="journal-link-title">Your journal</h2><p>A private place to write what is on your mind.</p></div>
             </div>
-            <form onSubmit={handleSaveJournal} className="journal-form">
-              <label className="sr-only" htmlFor="journal-entry">Write a private journal entry</label>
-              <textarea id="journal-entry" value={journalDraft} onChange={(event) => { setJournalDraft(event.target.value); setJournalSaved(false); }} placeholder="Write whatever is on your mind, or three things that went well today..." rows="4" maxLength="4000" />
-              <div className="journal-form-footer"><span role="status">{journalSaved ? 'Entry saved' : `${journalDraft.length}/4000`}</span><button type="submit" className="button" disabled={!journalDraft.trim() || savingJournal}>{savingJournal ? 'Saving…' : 'Save entry'}</button></div>
-            </form>
-            {journalError && <p className="form-message error" role="alert">{journalError}</p>}
-            {loadingJournal ? <SkeletonList label="Loading your journal" rows={3} /> : journalEntries.length === 0 ? (
-              <p className="muted-copy journal-empty">No entries yet. Your writing is private to your account.</p>
-            ) : (
-              <div className="journal-list">
-                {journalEntries.slice(0, 3).map((entry) => (
-                  <article className="journal-entry" key={entry.id}>
-                    <p>{entry.body}</p>
-                    <time dateTime={entry.created_at}>{formatDate(entry.created_at)}</time>
-                  </article>
-                ))}
-              </div>
-            )}
+            <Link to="/journal" className="button">Open journal <ArrowRight size={16} aria-hidden="true" /></Link>
           </section>
 
           <section className="wb-support" aria-labelledby="support-title">

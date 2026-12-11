@@ -90,9 +90,20 @@ class TherapistEarningsView(APIView):
                 }
             )
 
+        # Sessions the student has already paid for that have not happened yet.
+        upcoming = Booking.objects.filter(
+            therapist=therapist,
+            status=Booking.Status.CONFIRMED,
+            payments__status=Payment.Status.SUCCEEDED,
+        ).distinct()
+        upcoming_count = upcoming.count()
+        upcoming_net = sum(b.fee_kes_snapshot - int(b.fee_kes_snapshot * rate / 100) for b in upcoming)
+
         return Response(
             {
                 "currency": "KES",
+                "upcoming_paid_count": upcoming_count,
+                "upcoming_paid_kes": upcoming_net,
                 "commission_rate_percent": str(rate),
                 "gross_kes": gross_kes,
                 "commission_kes": commission_kes,

@@ -9,6 +9,7 @@ import {
   Heart,
   Home,
   Leaf,
+  PenLine,
   LogOut,
   MessageSquare,
   Mountain,
@@ -42,6 +43,7 @@ const NAV_BY_ROLE = {
     more: [
       { label: 'Find support', icon: Heart, to: '/support' },
       { label: 'Calendar', icon: CalendarDays, to: '/calendar' },
+      { label: 'Journal', icon: PenLine, to: '/journal' },
       { label: 'Activities', icon: Mountain, to: '/activities' },
       { label: 'Resources', icon: BookOpen, to: '/resources' },
       { label: 'Settings', icon: Settings, to: '/settings' },

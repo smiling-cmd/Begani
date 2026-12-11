@@ -97,6 +97,10 @@ export default function ChatRoom() {
   const otherName = user?.role === 'student' ? thread?.therapist_name : thread?.student_alias;
   const backTo = user?.role === 'student' ? '/support' : '/therapist-chats';
   const currentThread = thread?.id === id ? thread : null;
+  const locked = Boolean(currentThread?.chat_locked);
+  const isStudent = user?.role === 'student';
+  const freeLeft = currentThread?.free_messages_left;
+  const freeTotal = currentThread?.free_messages_total;
 
   return (
     <div className="app-shell">
@@ -150,6 +154,26 @@ export default function ChatRoom() {
               <div ref={endOfChatRef} />
             </div>
 
+            {!locked && isStudent && freeLeft !== null && freeLeft !== undefined && (
+              <p className="chat-free-note" role="status">
+                {freeLeft} of {freeTotal} free messages left. After that, book a session to keep chatting.
+              </p>
+            )}
+            {locked && (
+              <div className="chat-locked-note" role="status">
+                <Lock size={14} aria-hidden="true" />{' '}
+                {currentThread.lock_reason === 'awaiting_confirmation'
+                  ? (isStudent
+                    ? 'Chat is paused until your counsellor confirms your session request.'
+                    : 'Chat is paused until you confirm or decline this student’s session request.')
+                  : (isStudent
+                    ? 'You have used your free messages. Book a session to keep chatting.'
+                    : 'This student has used their free messages and needs to book a session.')}
+                {isStudent && currentThread.lock_reason !== 'awaiting_confirmation' && (
+                  <> <Link to="/support">Book a session</Link></>
+                )}
+              </div>
+            )}
             {sendError && <p className="form-message error" role="alert">{sendError}</p>}
             <form className="chat-composer" onSubmit={handleSend}>
               <label className="sr-only" htmlFor="chat-message">Message</label>
@@ -159,12 +183,12 @@ export default function ChatRoom() {
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Write a message…"
+                placeholder={locked ? 'Chat is locked' : 'Write a message…'}
                 maxLength={5000}
                 rows={1}
-                disabled={sending}
+                disabled={sending || locked}
               />
-              <button type="submit" className="chat-send" disabled={sending || !input.trim()} aria-label={sending ? 'Sending' : 'Send message'}>
+              <button type="submit" className="chat-send" disabled={sending || locked || !input.trim()} aria-label={sending ? 'Sending' : 'Send message'}>
                 <Send size={18} />
               </button>
             </form>

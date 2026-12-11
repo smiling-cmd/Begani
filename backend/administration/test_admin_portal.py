@@ -1,4 +1,8 @@
+import io
 from datetime import date, timedelta
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 
 from django.test import TestCase
 from django.utils import timezone
@@ -29,9 +33,23 @@ class AdminBase(TestCase):
         self.student = StudentProfile.objects.create(user=self.student_user, alias="quietfox")
 
 
+def photo():
+    """A tiny valid image, because an administrator must upload a photo for every therapist."""
+    buffer = io.BytesIO()
+    Image.new("RGB", (10, 10), "white").save(buffer, "PNG")
+    return SimpleUploadedFile("therapist.png", buffer.getvalue(), content_type="image/png")
+
+
 class TherapistAdminTests(AdminBase):
     def create(self, **over):
-        return self.client.post("/api/counsellors/admin/create/", {**THERAPIST, **over}, format="json")
+        data = {k: v for k, v in {**THERAPIST, **over}.items() if v is not None}
+        data["profile_image"] = photo()
+        return self.client.post("/api/counsellors/admin/create/", data, format="multipart")
+
+    def test_photo_is_required(self):
+        data = {k: v for k, v in THERAPIST.items()}
+        r = self.client.post("/api/counsellors/admin/create/", data, format="multipart")
+        self.assertEqual(r.status_code, 400)
 
     def test_only_admins(self):
         c = APIClient()

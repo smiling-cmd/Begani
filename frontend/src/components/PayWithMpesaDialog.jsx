@@ -112,7 +112,7 @@ export default function PayWithMpesaDialog({ title, amount, startUrl, onClose, o
             <div className="pay-state" aria-live="polite">
               <span className="pay-icon is-pulse"><Smartphone size={22} /></span>
               <h2 id="pay-title">Check your phone</h2>
-              <p>We’ve sent an M-Pesa prompt for <strong>KES {Number(amount).toLocaleString()}</strong>. Enter your PIN to approve.</p>
+              <p>We’ve sent an M-Pesa prompt for <strong>KES {Number(amount).toLocaleString()}</strong>. Enter your PIN to approve. The prompt can take up to a minute to appear, so please wait before trying again.</p>
               <p className="pay-timer">{mm}:{ss} left</p>
               <p className="pay-note">You can close this window. We’ll confirm your payment once it’s approved.</p>
             </div>

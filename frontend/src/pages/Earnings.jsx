@@ -59,7 +59,7 @@ export default function Earnings() {
         <header className="page-heading">
           <div className="eyebrow"><Wallet size={16} aria-hidden="true" /> Your earnings</div>
           <h1>Earnings</h1>
-          <p>Students pay BEGANI. After each session you mark it completed, and BEGANI sends your share by M-Pesa, minus the commission.</p>
+          <p>Students pay through M-Pesa when you confirm a session. You are paid after the session is marked completed: your share, minus the commission, is sent to your M-Pesa number by the university admin or automatically.</p>
         </header>
 
         {error && (
@@ -76,6 +76,10 @@ export default function Earnings() {
         )}
 
         <div className="report-stats">
+          <SummaryCard
+            label={`Paid by students, session coming up (${earnings?.upcoming_paid_count ?? 0})`}
+            value={showDash ?? money(earnings?.upcoming_paid_kes)}
+          />
           <SummaryCard label="Paid out to you" value={showDash ?? money(earnings?.paid_kes)} />
           <SummaryCard label="Held until sessions are done" value={showDash ?? money(earnings?.pending_kes)} />
           <SummaryCard label={`Commission deducted (${commissionRate}%)`} value={showDash ?? money(earnings?.commission_kes)} />
@@ -88,7 +92,7 @@ export default function Earnings() {
           {loading ? (
             <SkeletonList label="Loading your payments" rows={3} />
           ) : items.length === 0 ? (
-            <p className="report-empty">No completed sessions yet.</p>
+            <p className="report-empty">No completed sessions yet. Paid sessions appear here once they are marked completed.</p>
           ) : (
             <table className="report-table">
               <thead>
