@@ -43,6 +43,11 @@
 :root[data-theme='dark'] .ap-chip.is-suspended, :root[data-theme='dark'] .ap-chip.is-cancelled, :root[data-theme='dark'] .ap-chip.is-left { color: #ffb4a9; background: rgba(255,180,169,.14); }
 .ap-empty { padding: 28px 12px; text-align: center; color: var(--muted); }
 .ap-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.ap-search { display: flex; align-items: center; gap: 8px; width: min(100%, 420px); min-height: 42px; margin: 0 0 14px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); background: var(--card); }
+.ap-search:focus-within { border-color: var(--forest); box-shadow: var(--ring); }
+.ap-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--heading); }
+.ap-search-clear { display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: 50%; color: var(--muted); background: transparent; }
+.ap-search-clear:hover { color: var(--heading); background: var(--surface-subtle); }
 .ap-payout-health { display: grid; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--forest) 5%, var(--card)); }
 .ap-payout-health.is-attention { border-color: #d89b61; background: #fff7e9; }
 .ap-payout-health h2 { margin: 0; font-size: 16px; color: var(--heading); }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Wallet } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Search, Wallet, X } from 'lucide-react';
 import api from '../api';
 import Sidebar from '../components/Sidebar';
 import { getErrorMessage } from '../components/admin/adminHelpers';
@@ -31,6 +31,16 @@ export default function AdminPayments() {
   const [retryingPayoutId, setRetryingPayoutId] = useState('');
   const [payoutHealth, setPayoutHealth] = useState(null);
   const [payoutConfirmed, setPayoutConfirmed] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const loadPayoutHealth = useCallback(async () => {
+    try {
+      const { data } = await api.get('/api/payments/admin/payouts/configuration/');
+      setPayoutHealth(data);
+    } catch {
+      setPayoutHealth(null);
+    }
+  }, []);
 
   const load = useCallback(async (which, status) => {
     try {
@@ -52,14 +62,9 @@ export default function AdminPayments() {
 
   useEffect(() => {
     if (tab !== 'payouts') return undefined;
-    let cancelled = false;
-    api.get('/api/payments/admin/payouts/configuration/').then(({ data }) => {
-      if (!cancelled) setPayoutHealth(data);
-    }).catch(() => {
-      if (!cancelled) setPayoutHealth(null);
-    });
-    return () => { cancelled = true; };
-  }, [tab]);
+    void loadPayoutHealth();
+    return undefined;
+  }, [loadPayoutHealth, tab]);
 
   useEffect(() => {
     if (tab !== 'received' && tab !== 'payouts') return undefined;
@@ -71,6 +76,7 @@ export default function AdminPayments() {
     setLoading(true);
     setNotice('');
     setRows([]);
+    setSearch('');
     setFilter(value === 'received' ? 'all' : 'pending');
     setTab(value);
   };
@@ -119,6 +125,7 @@ export default function AdminPayments() {
       const { data } = await api.post(`/api/payments/admin/payouts/${row.id}/retry/`);
       setNotice(data.failure_reason || (data.status === 'processing' ? 'Automatic payout started. Waiting for Safaricom confirmation.' : 'Payout retry submitted.'));
       await load(tab, filter);
+      await loadPayoutHealth();
     } catch (requestError) {
       setError(getErrorMessage(requestError, 'Could not retry this payout.'));
     } finally {
@@ -128,11 +135,23 @@ export default function AdminPayments() {
 
   const isRefunds = tab === 'refunds';
   const isReceived = tab === 'received';
+  const visibleRows = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase();
+    if (!term) return rows;
+    return rows.filter((row) => {
+      const values = isReceived
+        ? [row.student_alias, row.subject, row.receipt]
+        : isRefunds
+          ? [row.student_alias, row.subject, row.phone, row.phone_masked, row.mpesa_reference]
+          : [row.therapist_name, row.student_alias, row.account_name, row.phone, row.mpesa_reference, row.transfer_reference];
+      return values.filter(Boolean).some((value) => String(value).toLocaleLowerCase().includes(term));
+    });
+  }, [isReceived, isRefunds, rows, search]);
 
   return (
     <div className="app-shell">
       <Sidebar />
-      <main className="page-content admin-content-page admin-content-page-wide">
+      <main id="main-content" className="page-content admin-content-page admin-content-page-wide">
         <header className="page-heading">
           <div className="eyebrow"><Wallet size={16} /> Money</div>
           <h1>Payments</h1>
@@ -152,6 +171,12 @@ export default function AdminPayments() {
               ))}
             </div>
           </div>
+          <label className="ap-search">
+            <Search size={16} aria-hidden="true" />
+            <span className="sr-only">Search this list</span>
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={isReceived ? 'Search student, session or receipt' : isRefunds ? 'Search student, phone or receipt' : 'Search counsellor, student or Safaricom ID'} />
+            {search && <button type="button" className="ap-search-clear" aria-label="Clear search" onClick={() => setSearch('')}><X size={15} /></button>}
+          </label>
           {error && <p className="form-message error" role="alert">{error}</p>}
           {notice && <p className="form-message success" role="status">{notice}</p>}
           {tab === 'payouts' && payoutHealth && (
@@ -171,11 +196,11 @@ export default function AdminPayments() {
             </section>
           )}
 
-          {loading ? <SkeletonList label="Loading" rows={3} /> : rows.length === 0 ? (
-            <p className="ap-empty">{isReceived ? 'No confirmed payments yet.' : filter === 'pending' ? 'Nothing to do here.' : 'Nothing found.'}</p>
+          {loading ? <SkeletonList label="Loading" rows={3} /> : visibleRows.length === 0 ? (
+            <p className="ap-empty">{search ? 'No payments match that search.' : isReceived ? 'No confirmed payments yet.' : filter === 'pending' ? 'Nothing to do here.' : 'Nothing found.'}</p>
           ) : (
             <ul className="ap-list">
-              {rows.map((row) => (isReceived ? (
+              {visibleRows.map((row) => (isReceived ? (
                 <li className="ap-row" key={row.id}>
                   <div className="ap-row-main">
                     <h3>{row.student_alias} · {row.kind === 'session' ? 'Session payment' : 'Activity payment'} <StatusChip status="paid" /></h3>
