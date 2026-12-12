@@ -5,6 +5,7 @@ DARAJA_PASSKEY, DARAJA_TRANSACTION_TYPE and, for a Till, DARAJA_PARTY_B.
 """
 import base64
 import re
+import uuid
 import time
 from urllib.parse import urlsplit
 
@@ -57,13 +58,18 @@ def _valid_b2c_callback_url(url, secret):
     )
 
 
+def b2c_shortcode():
+    """B2C can use its own shortcode (the sandbox B2C shortcode differs from the STK one)."""
+    return settings.DARAJA_B2C_SHORTCODE or settings.DARAJA_SHORTCODE
+
+
 def b2c_configured():
     callback_secret = settings.DARAJA_CALLBACK_SECRET.strip()
     if not callback_secret or callback_secret.lower() in {"change-me", "the-secret"}:
         return False
     return bool(
         oauth_configured()
-        and settings.DARAJA_SHORTCODE
+        and b2c_shortcode()
         and settings.DARAJA_B2C_INITIATOR_NAME
         and settings.DARAJA_B2C_SECURITY_CREDENTIAL
         and _valid_b2c_callback_url(settings.DARAJA_B2C_RESULT_URL, callback_secret)
@@ -164,12 +170,13 @@ def b2c_payment(*, phone, amount_kes, reference, remarks="Therapist payout"):
     if settings.DARAJA_B2C_COMMAND_ID not in ("BusinessPayment", "SalaryPayment", "PromotionPayment"):
         raise DarajaRejected("The configured B2C command is invalid.")
 
-    body = _post("/mpesa/b2c/v1/paymentrequest", {
+    body = _post("/mpesa/b2c/v3/paymentrequest", {
+        "OriginatorConversationID": str(uuid.uuid4()),
         "InitiatorName": settings.DARAJA_B2C_INITIATOR_NAME,
         "SecurityCredential": settings.DARAJA_B2C_SECURITY_CREDENTIAL,
         "CommandID": settings.DARAJA_B2C_COMMAND_ID,
         "Amount": 1 if settings.DARAJA_ENV == "sandbox" else int(amount_kes),
-        "PartyA": settings.DARAJA_SHORTCODE,
+        "PartyA": b2c_shortcode(),
         "PartyB": normalized.lstrip("+"),
         "Remarks": remarks[:100],
         "QueueTimeOutURL": settings.DARAJA_B2C_TIMEOUT_URL,

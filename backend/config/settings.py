@@ -274,6 +274,9 @@ DARAJA_CALLBACK_URL = os.environ.get(
 )
 # B2C payouts require a Safaricom-approved initiator and a SecurityCredential encrypted
 # with the Daraja certificate. Keep these values in the environment, never in source control.
+# Optional: the shortcode that sends B2C payouts. Empty means "use DARAJA_SHORTCODE".
+# In the sandbox the B2C shortcode (for example 600984) differs from the STK one (174379).
+DARAJA_B2C_SHORTCODE = os.environ.get("DARAJA_B2C_SHORTCODE", "")
 DARAJA_B2C_INITIATOR_NAME = os.environ.get("DARAJA_B2C_INITIATOR_NAME", "")
 DARAJA_B2C_SECURITY_CREDENTIAL = os.environ.get(
     "DARAJA_B2C_SECURITY_CREDENTIAL", ""

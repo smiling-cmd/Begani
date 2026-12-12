@@ -80,6 +80,11 @@ class PhoneTests(TestCase):
 
 
 class DarajaClientTests(TestCase):
+    @override_settings(DARAJA_B2C_SHORTCODE="600984", DARAJA_SHORTCODE="174379")
+    def test_b2c_uses_its_own_shortcode_when_set(self):
+        from payments import daraja
+        self.assertEqual(daraja.b2c_shortcode(), "600984")
+
     @override_settings(DARAJA_SHORTCODE="174379", DARAJA_PARTY_B="5123456", DARAJA_PASSKEY="pk",
                        DARAJA_TRANSACTION_TYPE="CustomerBuyGoodsOnline", DARAJA_CALLBACK_URL="https://x.test/cb/")
     def test_push_for_a_till_sends_party_b_and_transaction_type(self):
@@ -117,7 +122,7 @@ class DarajaClientTests(TestCase):
                 production_result = daraja.b2c_payment(phone="0712345678", amount_kes=900, reference="payout-id")
             production_payload = post.call_args.args[1]
 
-        self.assertEqual(post.call_args.args[0], "/mpesa/b2c/v1/paymentrequest")
+        self.assertEqual(post.call_args.args[0], "/mpesa/b2c/v3/paymentrequest")
         self.assertEqual(
             (sandbox_payload["PartyA"], sandbox_payload["PartyB"], sandbox_payload["Amount"]),
             ("600000", "254712345678", 1),
