@@ -6,6 +6,7 @@ from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from accounts.models import User
 from bookings.models import Booking
 from counsellors.models import TherapistProfile
 from notifications.models import Notification
@@ -53,6 +54,12 @@ class PayoutTests(PaymentTestBase):
         self.assertEqual((p.status, p.mpesa_reference), ("paid", "SGK1A2B3C4"))
         self.assertEqual(LedgerEntry.objects.filter(type="payout_out").count(), 1)
         self.assertEqual(LedgerEntry.objects.get(type="payout_out").amount, 900)
+
+    def test_manual_payout_rejects_an_already_recorded_receipt(self):
+        first, second = self.payout(), self.payout()
+        services.admin_mark_payout_paid(first.pk, "SGK1A2B3C4")
+        with self.assertRaisesMessage(services.PayoutError, "already recorded"):
+            services.admin_mark_payout_paid(second.pk, "SGK1A2B3C4")
 
 
 class AutomaticPayoutTests(PaymentTestBase):
@@ -166,6 +173,32 @@ class AutomaticPayoutTests(PaymentTestBase):
         payout.refresh_from_db()
         self.assertEqual(result.status, Payout.Status.PENDING)
         self.assertIn("not configured", payout.failure_reason.lower())
+
+    @b2c_settings
+    def test_admin_can_read_safe_b2c_readiness_and_payout_totals(self):
+        booking, payout, _ = self.create_eligible_payout()
+        self.user.role = User.Role.ADMIN
+        self.user.save(update_fields=("role",))
+        admin = APIClient()
+        admin.force_authenticate(self.user)
+        response = admin.get("/api/payments/admin/payouts/configuration/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data["ready"])
+        self.assertEqual(response.data["summary"]["awaiting_count"], 1)
+        self.assertNotIn("encrypted-credential", json.dumps(response.data))
+
+    @b2c_settings
+    def test_configuration_recovery_retries_only_payouts_blocked_by_setup(self):
+        booking, payout, account = self.create_eligible_payout()
+        payout.failure_reason = services.AUTOMATIC_PAYOUTS_NOT_CONFIGURED
+        payout.save(update_fields=("failure_reason",))
+        with mock.patch.object(
+            daraja, "b2c_payment",
+            return_value={"conversation_id": "AG_2", "originator_conversation_id": "ORG_2"},
+        ) as send:
+            result = services.retry_payouts_after_configuration_change()
+        self.assertEqual(result, {"retried": 1})
+        send.assert_called_once_with(phone=account.phone, amount_kes=900, reference=str(payout.id))
 
     @b2c_settings
     def test_ambiguous_network_error_keeps_payout_processing(self):

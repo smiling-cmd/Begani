@@ -1,5 +1,6 @@
 """University admin pages for money that is handled by hand: refunds owed to students and payouts owed to counsellors."""
-from django.db.models import Q
+from django.db.models import Q, Sum
+from django.utils import timezone
 from rest_framework import status as http
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -7,7 +8,7 @@ from rest_framework.views import APIView
 from accounts.permissions import IsUniversityAdmin
 from administration.audit import log_admin_action
 
-from . import services
+from . import daraja, services
 from .models import Payment, Payout, Refund
 
 
@@ -84,9 +85,32 @@ def _payout_row(payout):
         "has_account": account is not None,
         "mpesa_reference": payout.mpesa_reference,
         "paid_at": payout.paid_at,
+        "transfer_reference": payout.transfer_reference or "",
+        "last_attempt_at": payout.last_attempt_at,
         "failure_reason": payout.failure_reason,
         "can_reconcile": payout.status == Payout.Status.PROCESSING and bool(payout.failure_reason),
     }
+
+
+class AdminPayoutConfigurationView(APIView):
+    permission_classes = [IsUniversityAdmin]
+
+    def get(self, request):
+        configuration = daraja.b2c_configuration()
+        payouts = Payout.objects.filter(booking__status__in=services.PAYABLE_BOOKING_STATUSES)
+        month_start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        attention = payouts.filter(status__in=(Payout.Status.FAILED, Payout.Status.PROCESSING)).count()
+        awaiting = payouts.exclude(status=Payout.Status.PAID).aggregate(amount=Sum("net_kes"))
+        paid = payouts.filter(status=Payout.Status.PAID, paid_at__gte=month_start).aggregate(amount=Sum("net_kes"))
+        return Response({
+            **configuration,
+            "summary": {
+                "awaiting_count": payouts.exclude(status=Payout.Status.PAID).count(),
+                "awaiting_kes": awaiting["amount"] or 0,
+                "attention_count": attention,
+                "paid_this_month_kes": paid["amount"] or 0,
+            },
+        })
 
 
 def _received_payment_row(payment):

@@ -63,18 +63,37 @@ def b2c_shortcode():
     return settings.DARAJA_B2C_SHORTCODE or settings.DARAJA_SHORTCODE
 
 
+def b2c_problems():
+    """Names of the B2C settings that are wrong or missing (never their values)."""
+    problems = []
+    secret = (settings.DARAJA_CALLBACK_SECRET or "").strip()
+    if not secret or secret.lower() in {"change-me", "the-secret"}:
+        problems.append("DARAJA_CALLBACK_SECRET")
+    if not oauth_configured():
+        problems.append("DARAJA_CONSUMER_KEY/DARAJA_CONSUMER_SECRET")
+    if not b2c_shortcode():
+        problems.append("DARAJA_B2C_SHORTCODE")
+    if not settings.DARAJA_B2C_INITIATOR_NAME:
+        problems.append("DARAJA_B2C_INITIATOR_NAME")
+    if not settings.DARAJA_B2C_SECURITY_CREDENTIAL:
+        problems.append("DARAJA_B2C_SECURITY_CREDENTIAL")
+    if not _valid_b2c_callback_url(settings.DARAJA_B2C_RESULT_URL, secret):
+        problems.append("DARAJA_B2C_RESULT_URL")
+    if not _valid_b2c_callback_url(settings.DARAJA_B2C_TIMEOUT_URL, secret):
+        problems.append("DARAJA_B2C_TIMEOUT_URL")
+    return problems
+
+
+def b2c_not_configured_message():
+    problems = b2c_problems()
+    message = "Automatic M-Pesa payouts are not configured."
+    if problems:
+        message += " Check: " + ", ".join(problems) + "."
+    return message
+
+
 def b2c_configured():
-    callback_secret = settings.DARAJA_CALLBACK_SECRET.strip()
-    if not callback_secret or callback_secret.lower() in {"change-me", "the-secret"}:
-        return False
-    return bool(
-        oauth_configured()
-        and b2c_shortcode()
-        and settings.DARAJA_B2C_INITIATOR_NAME
-        and settings.DARAJA_B2C_SECURITY_CREDENTIAL
-        and _valid_b2c_callback_url(settings.DARAJA_B2C_RESULT_URL, callback_secret)
-        and _valid_b2c_callback_url(settings.DARAJA_B2C_TIMEOUT_URL, callback_secret)
-    )
+    return not b2c_problems()
 
 
 def base_url():
@@ -161,7 +180,7 @@ def stk_push(*, phone, amount_kes, reference, description="Begani"):
 def b2c_payment(*, phone, amount_kes, reference, remarks="Therapist payout"):
     """Send an outbound B2C payment; sandbox transfers use KES 1 for demo safety."""
     if not b2c_configured():
-        raise DarajaNotConfigured("Automatic M-Pesa payouts are not configured.")
+        raise DarajaNotConfigured(b2c_not_configured_message())
     normalized = normalize_phone(phone)
     if not normalized:
         raise DarajaRejected("The therapist's payout number is invalid.")

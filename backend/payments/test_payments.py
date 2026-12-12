@@ -80,6 +80,17 @@ class PhoneTests(TestCase):
 
 
 class DarajaClientTests(TestCase):
+    @override_settings(DARAJA_CALLBACK_SECRET="realsecret", DARAJA_B2C_RESULT_URL="https://api.test/b2c/result/wrong/",
+                       DARAJA_B2C_TIMEOUT_URL="https://api.test/b2c/timeout/realsecret/", DARAJA_B2C_INITIATOR_NAME="testapi",
+                       DARAJA_B2C_SECURITY_CREDENTIAL="cred", DARAJA_CONSUMER_KEY="k", DARAJA_CONSUMER_SECRET="s",
+                       DARAJA_SHORTCODE="600984")
+    def test_b2c_message_names_the_bad_setting_not_its_value(self):
+        from payments import daraja
+        self.assertEqual(daraja.b2c_problems(), ["DARAJA_B2C_RESULT_URL"])
+        message = daraja.b2c_not_configured_message()
+        self.assertIn("DARAJA_B2C_RESULT_URL", message)
+        self.assertNotIn("realsecret", message)
+
     @override_settings(DARAJA_B2C_SHORTCODE="600984", DARAJA_SHORTCODE="174379")
     def test_b2c_uses_its_own_shortcode_when_set(self):
         from payments import daraja

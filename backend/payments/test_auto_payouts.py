@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 from bookings.models import Booking
 from payments.models import Payment, Payout, TherapistPayoutAccount
 
-from .test_daraja import PaymentTestBase
+from .test_payments import PaymentTestBase
 
 
 class PayoutLifecycleTests(PaymentTestBase):

@@ -150,7 +150,8 @@ python manage.py run_scheduled_jobs
 ```
 
 The command is safe to repeat. It handles urgent-request escalation, booking
-expiry, unpaid activity holds, payouts, and retention cleanup. Use
+expiry, unpaid activity holds, retries payouts that were blocked only by missing
+B2C setup, and retention cleanup. Use
 `--only <job-name>` to run one job, or schedule the command regularly with a
 cron service or hosted scheduler.
 

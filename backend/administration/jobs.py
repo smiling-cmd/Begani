@@ -34,6 +34,11 @@ def expire_activity_holds(now):
     return {"released": ActivityRegistration.objects.filter(status=ActivityRegistration.Status.CANCELLED).count() - before}
 
 
+def retry_payouts_after_configuration_change(now):
+    from payments.services import retry_payouts_after_configuration_change as retry
+    return retry()
+
+
 def purge_tua_conversations(now):
     """Unsaved Tua conversations are deleted after 90 days of silence."""
     from tua.models import TuaConversation
@@ -64,6 +69,7 @@ JOBS = (
     ("priority_requests", escalate_priority_requests),
     ("booking_requests", expire_booking_requests),
     ("activity_holds", expire_activity_holds),
+    ("payout_recovery", retry_payouts_after_configuration_change),
     ("tua_purge", purge_tua_conversations),
     ("chat_purge", purge_old_chats),
     ("audit_purge", purge_old_audit_logs),

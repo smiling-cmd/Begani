@@ -371,7 +371,7 @@ def initiate_completed_booking_payout(booking_id):
             return payout
         if not daraja.b2c_configured():
             payout.status = Payout.Status.PENDING
-            payout.failure_reason = "Automatic M-Pesa payouts are not configured."
+            payout.failure_reason = daraja.b2c_not_configured_message()
             payout.save(update_fields=("status", "failure_reason"))
             return payout
 

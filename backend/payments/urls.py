@@ -2,6 +2,7 @@ from django.urls import path
 
 from .admin_views import (
     AdminPayoutListView,
+    AdminPayoutConfigurationView,
     AdminPayoutMarkPaidView,
     AdminPayoutRetryView,
     AdminReceivedPaymentsView,
@@ -31,6 +32,7 @@ urlpatterns = [
     path("admin/refunds/<uuid:pk>/complete/", AdminRefundCompleteView.as_view(), name="admin-refund-complete"),
     path("admin/received/", AdminReceivedPaymentsView.as_view(), name="admin-received-payments"),
     path("admin/payouts/", AdminPayoutListView.as_view(), name="admin-payouts"),
+    path("admin/payouts/configuration/", AdminPayoutConfigurationView.as_view(), name="admin-payout-configuration"),
     path("admin/payouts/<uuid:pk>/retry/", AdminPayoutRetryView.as_view(), name="admin-payout-retry"),
     path("admin/payouts/<uuid:pk>/mark-paid/", AdminPayoutMarkPaidView.as_view(), name="admin-payout-paid"),
     path("<uuid:pk>/", PaymentStatusView.as_view(), name="payment-status"),

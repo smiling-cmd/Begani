@@ -29,6 +29,8 @@ export default function AdminPayments() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [retryingPayoutId, setRetryingPayoutId] = useState('');
+  const [payoutHealth, setPayoutHealth] = useState(null);
+  const [payoutConfirmed, setPayoutConfirmed] = useState(false);
 
   const load = useCallback(async (which, status) => {
     try {
@@ -47,6 +49,17 @@ export default function AdminPayments() {
     // oxlint-disable-next-line react/set-state-in-effect
     void load(tab, filter);
   }, [load, tab, filter]);
+
+  useEffect(() => {
+    if (tab !== 'payouts') return undefined;
+    let cancelled = false;
+    api.get('/api/payments/admin/payouts/configuration/').then(({ data }) => {
+      if (!cancelled) setPayoutHealth(data);
+    }).catch(() => {
+      if (!cancelled) setPayoutHealth(null);
+    });
+    return () => { cancelled = true; };
+  }, [tab]);
 
   useEffect(() => {
     if (tab !== 'received' && tab !== 'payouts') return undefined;
@@ -72,10 +85,15 @@ export default function AdminPayments() {
     setReference('');
     setNote('');
     setActionError('');
+    setPayoutConfirmed(false);
     setAction(row);
   };
 
   const submit = async () => {
+    if (!isRefunds && !payoutConfirmed) {
+      setActionError('Confirm the amount and recipient before recording this manual payout.');
+      return;
+    }
     setBusy(true);
     setActionError('');
     try {
@@ -136,6 +154,22 @@ export default function AdminPayments() {
           </div>
           {error && <p className="form-message error" role="alert">{error}</p>}
           {notice && <p className="form-message success" role="status">{notice}</p>}
+          {tab === 'payouts' && payoutHealth && (
+            <section className={`ap-payout-health${payoutHealth.ready ? '' : ' is-attention'}`} aria-live="polite">
+              <h2>{payoutHealth.ready ? 'Automatic payouts are ready' : 'Automatic payouts need setup'}</h2>
+              <div className="ap-health-summary">
+                <span>{payoutHealth.summary.awaiting_count} awaiting · {money(payoutHealth.summary.awaiting_kes)}</span>
+                <span>{payoutHealth.summary.attention_count} need attention</span>
+                <span>{money(payoutHealth.summary.paid_this_month_kes)} paid this month</span>
+              </div>
+              {!payoutHealth.ready && <p>Complete the missing checks in the deployment environment, then the scheduler will safely retry payouts blocked by configuration.</p>}
+              <div className="ap-health-checks" aria-label="Automatic payout setup checks">
+                {Object.entries(payoutHealth.checks).map(([label, ready]) => (
+                  <span key={label} className={`ap-health-check ${ready ? 'is-ready' : 'is-missing'}`}>{ready ? '✓' : '×'} {label}</span>
+                ))}
+              </div>
+            </section>
+          )}
 
           {loading ? <SkeletonList label="Loading" rows={3} /> : rows.length === 0 ? (
             <p className="ap-empty">{isReceived ? 'No confirmed payments yet.' : filter === 'pending' ? 'Nothing to do here.' : 'Nothing found.'}</p>
@@ -176,13 +210,15 @@ export default function AdminPayments() {
               ) : (
                 <li className="ap-row" key={row.id}>
                   <div className="ap-row-main">
-                    <h3>{money(row.net_kes)} to {row.therapist_name} <StatusChip status={row.status === 'paid' ? 'paid' : 'pending'} /></h3>
+                    <h3>{money(row.net_kes)} to {row.therapist_name} <StatusChip status={row.status} /></h3>
                     <p>Session {formatWhen(row.session_at)} with {row.student_alias}</p>
                     <div className="ap-meta">
                       <span>Fee {money(row.gross_kes)}</span>
                       <span>Commission {money(row.commission_kes)}</span>
                       {row.has_account ? <span>{row.account_name} · {row.phone}</span> : <span>No M-Pesa number saved yet</span>}
                       {row.mpesa_reference && <span>Code {row.mpesa_reference}</span>}
+                      {row.transfer_reference && <span>Safaricom ID {row.transfer_reference}</span>}
+                      {row.last_attempt_at && <span>Last attempt {formatWhen(row.last_attempt_at)}</span>}
                     </div>
                     {row.failure_reason && <p className="form-message error" role="status">{row.failure_reason}</p>}
                   </div>
@@ -227,6 +263,12 @@ export default function AdminPayments() {
                 ? `First verify the automatic transfer with Safaricom. If it succeeded, enter its M-Pesa receipt here. Do not send another payment.`
                 : `Only use this for a payout you sent manually. Send ${money(action.net_kes)} to ${action.account_name} (${action.phone}), then enter the M-Pesa confirmation code.`}
           </p>
+          {!isRefunds && (
+            <label className="ap-check">
+              <input type="checkbox" checked={payoutConfirmed} onChange={(event) => setPayoutConfirmed(event.target.checked)} />
+              <span>{action.status === 'processing' ? 'I verified this transfer with Safaricom and the receipt is correct.' : 'I confirm the amount and recipient match the payment I sent.'}</span>
+            </label>
+          )}
           <label className="admin-form-field">
             <span>M-Pesa confirmation code</span>
             <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={20} autoCapitalize="characters" />
