@@ -203,7 +203,9 @@ def b2c_payment(*, phone, amount_kes, reference, remarks="Therapist payout"):
         "Occasion": reference[:100],
     })
     if str(body.get("ResponseCode")) != "0":
-        raise DarajaRejected(body.get("errorMessage") or body.get("ResponseDescription") or "M-Pesa could not accept the payout.")
+        reason = body.get("errorMessage") or body.get("ResponseDescription") or "M-Pesa could not accept the payout."
+        # The shortcode is not a secret; showing it makes a wrong value easy to spot.
+        raise DarajaRejected(f"{reason} (PartyA sent: {b2c_shortcode()})")
     if not body.get("ConversationID"):
         raise DarajaError("M-Pesa accepted the payout without a conversation ID. Verify its status before retrying.")
     return {
