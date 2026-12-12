@@ -35,8 +35,6 @@ backend/        Django REST Framework API
 backend/config/ Django settings and project URLs
 backend/*/      API apps for accounts, bookings, payments, and other features
 DEPLOY.md       Production deployment instructions
-render.yaml     Optional Render deployment blueprint
-```
 
 ## Prerequisites
 
@@ -232,5 +230,3 @@ The current deployment layout uses:
 Follow [DEPLOY.md](DEPLOY.md) for the deployed service names, required
 environment variables, callbacks, and final smoke checks.
 
-`render.yaml` is an optional Render blueprint and is not used by the current
-Railway deployment.
