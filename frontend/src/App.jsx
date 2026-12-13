@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Suspense, lazy, useContext } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import AuthProvider from './context/AuthProvider';
 import { AuthContext } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -113,6 +114,7 @@ function App() {
           </ErrorBoundary>
           </PlayerProvider>
       </Router>
+      <Analytics />
     </AuthProvider>
     </ThemeProvider>
   );
