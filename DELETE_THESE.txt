@@ -1,6 +1,0 @@
-Delete this file from your project (it is replaced by payments/test_payments.py):
-
-backend/payments/test_daraja.py
-
-In PowerShell, from c:\Dev\Begani:
-  Remove-Item backend\payments\test_daraja.py

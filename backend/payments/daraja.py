@@ -84,9 +84,12 @@ def b2c_problems():
     return problems
 
 
+AUTOMATIC_PAYOUTS_NOT_CONFIGURED = "Automatic M-Pesa payouts are not configured."
+
+
 def b2c_not_configured_message():
     problems = b2c_problems()
-    message = "Automatic M-Pesa payouts are not configured."
+    message = AUTOMATIC_PAYOUTS_NOT_CONFIGURED
     if problems:
         message += " Check: " + ", ".join(problems) + "."
     return message
@@ -94,6 +97,21 @@ def b2c_not_configured_message():
 
 def b2c_configured():
     return not b2c_problems()
+
+
+def b2c_configuration():
+    """Readiness for the admin screen: which setup steps are done. Never includes any secret value."""
+    secret = (settings.DARAJA_CALLBACK_SECRET or "").strip()
+    checks = {
+        "Daraja API credentials": oauth_configured(),
+        "B2C shortcode": bool(b2c_shortcode()),
+        "B2C initiator name": bool(settings.DARAJA_B2C_INITIATOR_NAME),
+        "B2C security credential": bool(settings.DARAJA_B2C_SECURITY_CREDENTIAL),
+        "Callback secret": bool(secret) and secret.lower() not in {"change-me", "the-secret"},
+        "Result URL": _valid_b2c_callback_url(settings.DARAJA_B2C_RESULT_URL, secret),
+        "Timeout URL": _valid_b2c_callback_url(settings.DARAJA_B2C_TIMEOUT_URL, secret),
+    }
+    return {"ready": b2c_configured(), "environment": settings.DARAJA_ENV, "checks": checks}
 
 
 def base_url():

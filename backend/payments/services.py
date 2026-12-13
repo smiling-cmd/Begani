@@ -319,6 +319,8 @@ class PayoutError(Exception):
 # (its payout is only kept when no refund was issued).
 PAYABLE_BOOKING_STATUSES = (Booking.Status.COMPLETED, Booking.Status.CANCELLED_BY_STUDENT)
 
+AUTOMATIC_PAYOUTS_NOT_CONFIGURED = daraja.AUTOMATIC_PAYOUTS_NOT_CONFIGURED
+
 
 def mark_payout_paid(payout, reference=""):
     """Idempotent: write ledger entries only the first time a payout becomes paid."""
@@ -479,6 +481,8 @@ def admin_mark_payout_paid(payout_id, reference):
     reference = (reference or "").strip().upper()
     if not 5 <= len(reference) <= 20 or not reference.isalnum():
         raise PayoutError("Enter the M-Pesa confirmation code from the payment you sent (letters and numbers, e.g. SGK1A2B3C4).")
+    if Payout.objects.filter(mpesa_reference=reference).exclude(pk=payout.pk).exists():
+        raise PayoutError("That M-Pesa code is already recorded on another payout. Check the code and try again.")
     mark_payout_paid(payout, reference)
     local = timezone.localtime(payout.booking.starts_at).strftime("%a %d %b")
     Notification.objects.create(
@@ -496,3 +500,24 @@ def admin_retry_payout(payout_id):
     if payout.status not in (Payout.Status.PENDING, Payout.Status.FAILED):
         raise PayoutError("Only pending or failed payouts can be retried.")
     return initiate_completed_booking_payout(payout.booking_id)
+
+
+def retry_payouts_after_configuration_change():
+    """Once automatic payouts are set up, retry the payouts that were only waiting for that setup.
+
+    Safe to run repeatedly: payouts blocked for any other reason (no payout number, a failed transfer)
+    are left alone, and a payout already processing or paid is never sent twice.
+    """
+    if not daraja.b2c_configured():
+        return {"retried": 0}
+    blocked = Payout.objects.filter(
+        status=Payout.Status.PENDING,
+        failure_reason__startswith=AUTOMATIC_PAYOUTS_NOT_CONFIGURED,
+        booking__status__in=PAYABLE_BOOKING_STATUSES,
+    ).values_list("booking_id", flat=True)
+    retried = 0
+    for booking_id in list(blocked):
+        payout = initiate_completed_booking_payout(booking_id)
+        if payout is not None and payout.status != Payout.Status.PENDING:
+            retried += 1
+    return {"retried": retried}
