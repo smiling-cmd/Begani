@@ -146,6 +146,24 @@ class ManualMoneyTests(PaymentTestBase):
         payout.refresh_from_db()
         self.assertEqual(payout.status, Payout.Status.PROCESSING)
 
+    def test_admin_can_pay_manually_after_a_payout_waits_over_15_minutes(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        booking = self.booking(Booking.Status.COMPLETED)
+        payout = Payout.objects.create(
+            booking=booking, gross_kes=1000, commission_rate_percent=10,
+            status=Payout.Status.PROCESSING, last_attempt_at=timezone.now() - timedelta(minutes=20),
+        )
+        self.assertTrue(self.a_client.get("/api/payments/admin/payouts/").data[0]["can_reconcile"])
+        response = self.a_client.post(
+            f"/api/payments/admin/payouts/{payout.pk}/mark-paid/",
+            {"mpesa_reference": "SGK1A2B3C4"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        payout.refresh_from_db()
+        self.assertEqual(payout.status, Payout.Status.PAID)
+
     def test_admin_can_reconcile_an_ambiguous_processing_payout(self):
         booking = self.booking(Booking.Status.COMPLETED)
         payout = Payout.objects.create(

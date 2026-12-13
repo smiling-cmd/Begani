@@ -18,6 +18,7 @@ from .models import LedgerEntry, Payment, Payout, Refund, TherapistPayoutAccount
 PENDING_STATES = (Payment.Status.INITIATED, Payment.Status.PENDING)
 TIMEOUT = timedelta(minutes=5)
 REGISTRATION_HOLD = timedelta(minutes=30)
+PAYOUT_STALE_AFTER = timedelta(minutes=15)
 
 
 class PaymentError(Exception):
@@ -319,8 +320,6 @@ class PayoutError(Exception):
 # (its payout is only kept when no refund was issued).
 PAYABLE_BOOKING_STATUSES = (Booking.Status.COMPLETED, Booking.Status.CANCELLED_BY_STUDENT)
 
-AUTOMATIC_PAYOUTS_NOT_CONFIGURED = daraja.AUTOMATIC_PAYOUTS_NOT_CONFIGURED
-
 
 def mark_payout_paid(payout, reference=""):
     """Idempotent: write ledger entries only the first time a payout becomes paid."""
@@ -464,6 +463,15 @@ def initiate_pending_payouts_for_therapist(therapist_id):
     return [initiate_completed_booking_payout(booking_id) for booking_id in booking_ids]
 
 
+def payout_is_stale(payout):
+    """An automatic payout that has waited too long for Safaricom's result."""
+    return (
+        payout.status in (Payout.Status.PROCESSING, Payout.Status.AWAITING_OTP)
+        and payout.last_attempt_at is not None
+        and timezone.now() - payout.last_attempt_at >= PAYOUT_STALE_AFTER
+    )
+
+
 @transaction.atomic
 def admin_mark_payout_paid(payout_id, reference):
     """An admin paid the counsellor by M-Pesa: record the receipt and tell the counsellor."""
@@ -472,17 +480,16 @@ def admin_mark_payout_paid(payout_id, reference):
         raise PayoutError("Payout not found.")
     if payout.status == Payout.Status.PAID:
         raise PayoutError("This payout is already marked as paid.")
-    if payout.status == Payout.Status.AWAITING_OTP or (
-        payout.status == Payout.Status.PROCESSING and not payout.failure_reason
-    ):
-        raise PayoutError("The automatic payout is still processing. Wait for Safaricom's result before recording a manual payment.")
+    if (
+        payout.status == Payout.Status.AWAITING_OTP
+        or (payout.status == Payout.Status.PROCESSING and not payout.failure_reason)
+    ) and not payout_is_stale(payout):
+        raise PayoutError("The automatic payout is still processing. Wait up to 15 minutes for Safaricom's result before recording a manual payment.")
     if payout.booking.status not in PAYABLE_BOOKING_STATUSES:
         raise PayoutError("This session is not yet eligible for a counsellor payout.")
     reference = (reference or "").strip().upper()
     if not 5 <= len(reference) <= 20 or not reference.isalnum():
         raise PayoutError("Enter the M-Pesa confirmation code from the payment you sent (letters and numbers, e.g. SGK1A2B3C4).")
-    if Payout.objects.filter(mpesa_reference=reference).exclude(pk=payout.pk).exists():
-        raise PayoutError("That M-Pesa code is already recorded on another payout. Check the code and try again.")
     mark_payout_paid(payout, reference)
     local = timezone.localtime(payout.booking.starts_at).strftime("%a %d %b")
     Notification.objects.create(
@@ -500,24 +507,3 @@ def admin_retry_payout(payout_id):
     if payout.status not in (Payout.Status.PENDING, Payout.Status.FAILED):
         raise PayoutError("Only pending or failed payouts can be retried.")
     return initiate_completed_booking_payout(payout.booking_id)
-
-
-def retry_payouts_after_configuration_change():
-    """Once automatic payouts are set up, retry the payouts that were only waiting for that setup.
-
-    Safe to run repeatedly: payouts blocked for any other reason (no payout number, a failed transfer)
-    are left alone, and a payout already processing or paid is never sent twice.
-    """
-    if not daraja.b2c_configured():
-        return {"retried": 0}
-    blocked = Payout.objects.filter(
-        status=Payout.Status.PENDING,
-        failure_reason__startswith=AUTOMATIC_PAYOUTS_NOT_CONFIGURED,
-        booking__status__in=PAYABLE_BOOKING_STATUSES,
-    ).values_list("booking_id", flat=True)
-    retried = 0
-    for booking_id in list(blocked):
-        payout = initiate_completed_booking_payout(booking_id)
-        if payout is not None and payout.status != Payout.Status.PENDING:
-            retried += 1
-    return {"retried": retried}

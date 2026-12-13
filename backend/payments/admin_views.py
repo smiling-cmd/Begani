@@ -88,7 +88,7 @@ def _payout_row(payout):
         "transfer_reference": payout.transfer_reference or "",
         "last_attempt_at": payout.last_attempt_at,
         "failure_reason": payout.failure_reason,
-        "can_reconcile": payout.status == Payout.Status.PROCESSING and bool(payout.failure_reason),
+        "can_reconcile": (payout.status == Payout.Status.PROCESSING and bool(payout.failure_reason)) or services.payout_is_stale(payout),
     }
 
 
