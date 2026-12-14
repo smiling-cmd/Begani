@@ -5,6 +5,13 @@ It combines an AI companion, counsellor discovery and bookings, private chat,
 mood tracking, wellbeing exercises, resources, activities, and role-based
 administration.
 
+**Live app:** https://begani.vercel.app
+
+**Status:** Presented and approved as a BBIT final-year project. M-Pesa
+STK Push payments and manual payouts are in use. Automatic B2C payouts have
+been tested in the Safaricom sandbox and need a production Daraja account for
+real payouts.
+
 ## Tech stack
 
 - **Frontend:** React 19, Vite, React Router, Axios
@@ -16,14 +23,19 @@ administration.
 ## Main features
 
 - Student registration with a `.ac.ke` university email, email verification,
-  and password reset
+  and password reset. Counsellors and admins are created by admins and are not
+  limited to university emails
 - TUA AI companion, with conversation retention and encryption
-- Mood check-ins, journalling, insights, and wellbeing exercises
-- School counsellor and private therapist profiles
+- Mood check-ins, a Journal page, insights, and wellbeing exercises
+- School counsellor and private therapist profiles with photos
+- Weekly availability for counsellors; past slots cannot be booked
 - Booking requests, appointments, urgency escalation, and no-show reports
-- Private messaging between students and counsellors
+- Private messaging between students and counsellors, with a free intro
+  limit for private therapists and locking while a session request awaits
+  confirmation
 - Resources, audio, and wellbeing activities
-- Therapist dashboards and earnings
+- Therapist dashboards and earnings (completed sessions, plus paid sessions
+  that are coming up)
 - Admin dashboards for users, resources, activities, payments, no-shows,
   reports, and platform configuration
 
@@ -35,6 +47,7 @@ backend/        Django REST Framework API
 backend/config/ Django settings and project URLs
 backend/*/      API apps for accounts, bookings, payments, and other features
 DEPLOY.md       Production deployment instructions
+```
 
 ## Prerequisites
 
@@ -199,10 +212,22 @@ boundaries.
 ## Payments and media
 
 BEGANI uses Safaricom Daraja for M-Pesa STK Push payments and may use Daraja
-B2C for therapist payouts. Review and configure all `DARAJA_*` variables in
+B2C for therapist payouts. Begani holds no money: students pay the university
+Paybill or Till, and admins send refunds and record the M-Pesa code.
+
+Payouts to counsellors can be automatic (Daraja B2C) or manual. In Admin
+Payments, **Record manual payout** is available for pending and failed
+payouts, and for an automatic payout that has had no result from Safaricom for
+15 minutes. Check the transfer with Safaricom first so no one is paid twice.
+The admin payouts screen shows a readiness checklist for the B2C settings. Review and configure all `DARAJA_*` variables in
 `backend/.env.example`, and expose public HTTPS callback URLs in production.
-Do not enable live payouts until Safaricom has enabled B2C for the shortcode
-and the callback credentials have been verified.
+For B2C, `DARAJA_B2C_RESULT_URL` and `DARAJA_B2C_TIMEOUT_URL` must be https
+and contain the exact `DARAJA_CALLBACK_SECRET` in the path, and the security
+credential must belong to the same shortcode (no quote marks or spaces). In
+the Safaricom sandbox the shortcode and credential rotate, and the only test
+phone is `254708374149`. Do not enable live payouts until Safaricom has
+enabled B2C for the shortcode and the callback credentials have been verified.
+Rotate any secret that has been shared outside the deployment platform.
 
 By default, uploaded media is stored on the local filesystem. For persistent
 production uploads, configure an S3-compatible storage bucket. Existing local
@@ -229,4 +254,3 @@ The current deployment layout uses:
 
 Follow [DEPLOY.md](DEPLOY.md) for the deployed service names, required
 environment variables, callbacks, and final smoke checks.
-
