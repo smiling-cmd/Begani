@@ -488,8 +488,8 @@ def admin_mark_payout_paid(payout_id, reference):
     if payout.booking.status not in PAYABLE_BOOKING_STATUSES:
         raise PayoutError("This session is not yet eligible for a counsellor payout.")
     reference = (reference or "").strip().upper()
-    if not 5 <= len(reference) <= 20 or not reference.isalnum():
-        raise PayoutError("Enter the M-Pesa confirmation code from the payment you sent (letters and numbers, e.g. SGK1A2B3C4).")
+    if not reference or len(reference) > 40 or not reference.replace("_", "").replace("-", "").isalnum():
+        raise PayoutError("Enter the confirmation code for the payment you sent (letters, numbers, - or _).")
     mark_payout_paid(payout, reference)
     local = timezone.localtime(payout.booking.starts_at).strftime("%a %d %b")
     Notification.objects.create(
