@@ -7,11 +7,6 @@ administration.
 
 **Live app:** https://begani.vercel.app
 
-**Status:** Presented and approved as a BBIT final-year project. M-Pesa
-STK Push payments and manual payouts are in use. Automatic B2C payouts have
-been tested in the Safaricom sandbox and need a production Daraja account for
-real payouts.
-
 ## Tech stack
 
 - **Frontend:** React 19, Vite, React Router, Axios
